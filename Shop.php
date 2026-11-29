@@ -1,4 +1,5 @@
 <?php
+<?php
 /**
  * Higer Shop — صفحه فروشگاه و آرشیو محصولات هیگر | نسخه بدون بیلد (v1.0)
  * =====================================================================
@@ -756,13 +757,24 @@ if ( ! function_exists( 'higer_shop_catalog' ) ) {
 			return array( 'products' => array(), 'categories' => array(), 'facets' => array(), 'minPrice' => 0, 'maxPrice' => 0, 'hasSale' => false );
 		}
 
+		/*
+		 * سقف ایمنی کاتالوگ: facet سمت کلاینت به همهٔ محصولات نیاز دارد، بنابراین حد پیش‌فرض
+		 * بالا (۱۰۰۰) نگه داشته شده تا رفتار فعلی فروشگاه تغییر نکند؛ اما در کاتالوگ‌های بزرگ
+		 * از انفجار حافظه/زمان پاسخ جلوگیری می‌شود. مقدار را با فیلتر تنظیم کنید.
+		 */
+		$catalog_limit = (int) apply_filters( 'higer_shop_catalog_limit', 1000 );
+
 		$raw = wc_get_products( array(
 			'status'     => 'publish',
-			'limit'      => -1,
+			'limit'      => $catalog_limit > 0 ? $catalog_limit : -1,
 			'visibility' => 'catalog',
 			'orderby'    => 'menu_order',
 			'order'      => 'ASC',
 		) );
+
+		if ( $catalog_limit > 0 && count( (array) $raw ) >= $catalog_limit ) {
+			error_log( sprintf( 'Higer shop: facet cache truncated at %d products; check higer_shop_catalog_limit.', $catalog_limit ) );
+		}
 
 		$products   = array();
 		$global_min = null;
