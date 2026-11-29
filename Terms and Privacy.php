@@ -24,6 +24,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/* ---------------------------------------------------------------------------
+   وابستگی: توابع higer_core_* (هسته‌ی مشترک) در Header.php تعریف شده‌اند.
+   اسنیپت Header.php باید فعال باشد و Priority آن روی 1 باشد.
+   --------------------------------------------------------------------------- */
+
 /* ============================================================ بخش ۱ — تنظیمات */
 if ( ! function_exists( 'higer_legal_config' ) ) {
 	function higer_legal_config() {
@@ -134,19 +139,19 @@ if ( ! function_exists( 'higer_legal_assets' ) ) {
 .higer-legal .hl-crumbs ol{display:flex;flex-wrap:wrap;gap:6px;padding:12px 0;font-size:12px;font-weight:700;color:rgba(250,247,239,.72)}
 .higer-legal .hl-crumbs li{display:inline-flex;align-items:center;gap:6px}
 .higer-legal .hl-crumbs li+li::before{content:"‹";color:var(--hl-gold-l);font-weight:900}
-.higer-legal .hl-kicker{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:9999px;border:1px solid rgba(217,161,59,.4);background:rgba(7,15,29,.55);color:var(--hl-gold-l);font-size:11px;font-weight:800}
+.higer-legal .hl-kicker{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:8px;border:1px solid rgba(217,161,59,.4);background:rgba(7,15,29,.55);color:var(--hl-gold-l);font-size:13px;font-weight:800}
 .higer-legal .hl-title{margin-top:12px;font-size:28px;color:#fff}
 @media(min-width:640px){.higer-legal .hl-title{font-size:36px}}
 .higer-legal .hl-title span{background:linear-gradient(175deg,#f8ead0,#e7b95c 35%,#d9a13b 52%,#a86f1c 78%,#e7b95c);-webkit-background-clip:text;background-clip:text;color:transparent}
 .higer-legal .hl-sub{max-width:640px;margin-top:10px;font-size:13px;line-height:2;color:rgba(248,234,208,.85)}
-.higer-legal .hl-updated{display:inline-flex;align-items:center;gap:6px;margin-top:16px;padding:6px 12px;border-radius:8px;background:rgba(7,15,29,.45);border:1px solid rgba(243,217,139,.2);font-size:11px;font-weight:700;color:rgba(250,247,239,.8)}
+.higer-legal .hl-updated{display:inline-flex;align-items:center;gap:6px;margin-top:16px;padding:6px 12px;border-radius:4px;background:rgba(7,15,29,.45);border:1px solid rgba(243,217,139,.2);font-size:13px;font-weight:700;color:rgba(250,247,239,.8)}
 .higer-legal .hl-body{padding-block:28px 64px}
 .higer-legal .hl-layout{display:grid;gap:22px;align-items:start}
 @media(min-width:1000px){.higer-legal .hl-layout{grid-template-columns:minmax(0,1fr) 268px}}
-.higer-legal .hl-card{border:1px solid var(--hl-line);border-radius:26px;background:#fff;padding:24px;box-shadow:0 20px 50px rgba(16,36,62,.06)}
+.higer-legal .hl-card{border:1px solid var(--hl-line);border-radius:14px;background:#fff;padding:24px;box-shadow:0 20px 50px rgba(16,36,62,.06)}
 @media(min-width:640px){.higer-legal .hl-card{padding:30px}}
-.higer-legal .hl-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:5px;border:1px solid var(--hl-line);border-radius:15px;background:var(--hl-cream);margin-bottom:22px}
-.higer-legal .hl-tab{flex:1;min-width:150px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 14px;border-radius:11px;font-size:12.5px;font-weight:900;color:var(--hl-text);transition:background .2s,color .2s,box-shadow .2s}
+.higer-legal .hl-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:5px;border:1px solid var(--hl-line);border-radius:8px;background:var(--hl-cream);margin-bottom:22px}
+.higer-legal .hl-tab{flex:1;min-width:150px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 14px;border-radius:6px;font-size:12.5px;font-weight:900;color:var(--hl-text);transition:background .2s,color .2s,box-shadow .2s}
 .higer-legal .hl-tab[aria-selected="true"]{background:var(--hl-navy);color:var(--hl-gold-l);box-shadow:0 8px 18px rgba(16,36,62,.18)}
 .higer-legal .hl-panel[hidden]{display:none!important}
 .higer-legal .hl-panel-head{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--hl-line)}
@@ -155,34 +160,34 @@ if ( ! function_exists( 'higer_legal_assets' ) ) {
 .higer-legal .hl-sec{padding:18px 0;border-bottom:1px dashed var(--hl-line);scroll-margin-top:110px}
 .higer-legal .hl-sec:last-of-type{border-bottom:0}
 .higer-legal .hl-sec h3{display:flex;align-items:flex-start;gap:9px;font-size:15px;color:var(--hl-navy);cursor:pointer}
-.higer-legal .hl-sec h3::before{content:"";width:8px;height:8px;margin-top:10px;border-radius:2px;background:var(--hl-gold);flex:none;transform:rotate(45deg)}
+.higer-legal .hl-sec h3::before{content:"";width:8px;height:8px;margin-top:10px;border-radius:1px;background:var(--hl-gold);flex:none;transform:rotate(45deg)}
 .higer-legal .hl-sec p{margin-top:10px;font-size:13px;line-height:2.15;color:var(--hl-text);text-align:justify}
 .higer-legal .hl-sec .hl-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.higer-legal .hl-sec .hl-tag{padding:4px 10px;border-radius:7px;background:var(--hl-gold-p);border:1px solid rgba(217,161,59,.35);font-size:10.5px;font-weight:800;color:#8a6a2a}
-.higer-legal .hl-contact{margin-top:22px;padding:18px;border-radius:18px;border:1px solid var(--hl-line);background:var(--hl-cream)}
+.higer-legal .hl-sec .hl-tag{padding:4px 10px;border-radius:4px;background:var(--hl-gold-p);border:1px solid rgba(217,161,59,.35);font-size:12px;font-weight:800;color:#8a6a2a}
+.higer-legal .hl-contact{margin-top:22px;padding:18px;border-radius:10px;border:1px solid var(--hl-line);background:var(--hl-cream)}
 .higer-legal .hl-contact b{display:block;font-size:13.5px;margin-bottom:8px}
 .higer-legal .hl-contact-list{display:grid;gap:6px;font-size:12px;color:var(--hl-text)}
 .higer-legal .hl-contact-list li{display:flex;align-items:center;gap:8px}
 .higer-legal .hl-contact-list svg{color:#c8892a}
 .higer-legal .hl-contact-list a{font-weight:800;color:var(--hl-navy)}
-.higer-legal .hl-note{margin-top:16px;padding:12px 14px;border-radius:12px;border:1px solid rgba(185,28,28,.2);background:#fff7ed;font-size:11px;line-height:1.95;color:#7c4a12}
+.higer-legal .hl-note{margin-top:16px;padding:12px 14px;border-radius:7px;border:1px solid rgba(185,28,28,.2);background:#fff7ed;font-size:13px;line-height:1.95;color:#7c4a12}
 .higer-legal .hl-side{display:grid;gap:14px}
 @media(min-width:1000px){.higer-legal .hl-side{position:sticky;top:96px}}
-.higer-legal .hl-toc{border:1px solid var(--hl-line);border-radius:20px;background:#fff;padding:16px;box-shadow:0 14px 34px rgba(16,36,62,.05)}
+.higer-legal .hl-toc{border:1px solid var(--hl-line);border-radius:11px;background:#fff;padding:16px;box-shadow:0 14px 34px rgba(16,36,62,.05)}
 .higer-legal .hl-toc-title{display:flex;align-items:center;gap:7px;padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--hl-line);font-size:12px;font-weight:900;color:var(--hl-navy)}
 .higer-legal .hl-toc-title svg{color:#c8892a}
 .higer-legal .hl-toc nav{display:grid;gap:2px;max-height:420px;overflow:auto;padding-inline-end:2px}
-.higer-legal .hl-toc a{display:block;padding:7px 9px;border-radius:8px;font-size:11.5px;line-height:1.7;color:#53667c;border-inline-start:2px solid transparent;transition:all .2s}
+.higer-legal .hl-toc a{display:block;padding:7px 9px;border-radius:4px;font-size:13px;line-height:1.7;color:#53667c;border-inline-start:2px solid transparent;transition:all .2s}
 .higer-legal .hl-toc a:hover{background:var(--hl-cream);color:var(--hl-navy);border-inline-start-color:var(--hl-gold)}
 .higer-legal .hl-toc a.is-active{background:var(--hl-gold-p);color:var(--hl-navy);border-inline-start-color:var(--hl-gold);font-weight:800}
-.higer-legal .hl-side-card{border:1px solid var(--hl-line);border-radius:18px;background:#fff;padding:16px}
+.higer-legal .hl-side-card{border:1px solid var(--hl-line);border-radius:10px;background:#fff;padding:16px}
 .higer-legal .hl-side-card b{display:block;font-size:12.5px;margin-bottom:8px}
-.higer-legal .hl-side-card p{font-size:11.5px;line-height:1.95;color:var(--hl-text)}
-.higer-legal .hl-side-card .hl-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:10px;padding:11px 14px;border-radius:9999px;background:var(--hl-navy);color:var(--hl-gold-l);font-size:12px;font-weight:900;transition:transform .2s}
+.higer-legal .hl-side-card p{font-size:13px;line-height:1.95;color:var(--hl-text)}
+.higer-legal .hl-side-card .hl-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:10px;padding:11px 14px;border-radius:8px;background:var(--hl-navy);color:var(--hl-gold-l);font-size:12px;font-weight:900;transition:transform .2s}
 .higer-legal .hl-side-card .hl-btn:hover{transform:translateY(-2px)}
 .higer-legal .hl-side-card .hl-btn.is-ghost{background:#fff;border:1px solid var(--hl-line);color:var(--hl-navy);font-weight:800}
 .higer-legal .hl-side-card .hl-btn.is-gold{background:linear-gradient(180deg,#ecc470,#c8892a);color:var(--hl-navy)}
-.higer-legal .hl-foot-note{margin-top:20px;padding:16px 18px;border-radius:16px;background:var(--hl-navy);color:rgba(250,247,239,.85);font-size:11.5px;line-height:2}
+.higer-legal .hl-foot-note{margin-top:20px;padding:16px 18px;border-radius:9px;background:var(--hl-navy);color:rgba(250,247,239,.85);font-size:13px;line-height:2}
 .higer-legal .hl-foot-note a{color:var(--hl-gold-l);font-weight:800}
 @media print{
   .higer-legal .hl-hero{display:none}
