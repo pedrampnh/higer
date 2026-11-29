@@ -25,6 +25,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/* ---------------------------------------------------------------------------
+   وابستگی: توابع higer_core_* (هسته‌ی مشترک) در Header.php تعریف شده‌اند.
+   اسنیپت Header.php باید فعال باشد و Priority آن روی 1 باشد.
+   --------------------------------------------------------------------------- */
+
 /* ============================================================
    بخش ۱ — تنظیمات (فقط اینجا را ویرایش کنید)
    ============================================================ */
@@ -50,7 +55,7 @@ function higer_footer_config() {
 		/* --- اطلاعات فروشگاه و دفتر مرکزی --- */
 		'store' => array(
 			'phone'    => '۰۹۱۱۱۱۸۶۴۸۵',
-			'tel'      => 'tel:+989111186485',
+			'tel'      => higer_core_store( 'tel' ),
 			'landline' => '۰۱۱-۳۲۲۵۴۹۹۲',
 			'land_tel' => 'tel:+981132254992',
 			'email'     => 'contact@higermattress.ir',
@@ -61,7 +66,8 @@ function higer_footer_config() {
 			'lat'       => 36.543063,
 			'lng'       => 52.689938,
 			'map_url'   => '', // اختیاری: لینک دلخواه گوگل‌مپ؛ خالی = ساخت خودکار از map_query
-			'neshan_url'=> '', // اختیاری: لینک دلخواه نشان؛ خالی = ساخت خودکار از lat/lng
+			'neshan_url'=> '', // اختیاری: لینک اشتراکی نشان؛ خالی = نقطه‌ی فروشگاه
+			'balad_url' => '', // اختیاری: لینک اشتراکی بلد؛ خالی = مقصد از مختصات فروشگاه
 		),
 
 		/* --- رفتار هوشمند فوتر --- */
@@ -138,8 +144,8 @@ function higer_footer_config() {
 		/* --- شبکه‌های اجتماعی (هر موردی که لینک داشته باشد خودکار نمایش می‌یابد) --- */
 		'socials' => array(
 			/* واتساپ: wa.me/شماره با کد کشور (بدون صفر و +) | تلگرام: t.me/+شماره یا t.me/نام‌کاربری */
-			array( 'key' => 'whatsapp',  'label' => 'واتساپ',     'handle' => '۰۹۱۱۱۱۸۶۴۸۵',   'url' => 'https://wa.me/989111186485?text=' . rawurlencode( 'سلام، از سایت تشک هیگر پیام می‌دهم.' ) ),
-			array( 'key' => 'telegram',  'label' => 'تلگرام',     'handle' => '۰۹۱۱۱۱۸۶۴۸۵',   'url' => 'https://t.me/+989111186485' ),
+			array( 'key' => 'whatsapp',  'label' => 'واتساپ',     'handle' => '۰۹۱۱۱۱۸۶۴۸۵',   'url' => higer_core_store( 'whatsapp' ) . '?text=' . rawurlencode( 'سلام، از سایت تشک هیگر پیام می‌دهم.' ) ),
+			array( 'key' => 'telegram',  'label' => 'تلگرام',     'handle' => '۰۹۱۱۱۱۸۶۴۸۵',   'url' => higer_core_store( 'telegram' ) ),
 			array( 'key' => 'instagram', 'label' => 'اینستاگرام', 'handle' => 'higer.mattress', 'url' => 'https://www.instagram.com/higer.mattress/' ),
 		),
 
@@ -183,6 +189,39 @@ if ( ! function_exists( 'higer_footer_icon' ) ) {
 		);
 		$path = isset( $icons[ $name ] ) ? $icons[ $name ] : '';
 		return '<svg width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $path . '</svg>';
+	}
+}
+
+/* نشان‌های تک‌رنگ و بدون پس‌زمینه؛ داخل همین اسنیپت، بدون درخواست شبکه.
+ * Google Maps: Simple Icons (CC0), https://simpleicons.org/
+ * Neshan: adapted from Arcticons by Donnnno (CC BY-SA 4.0), https://github.com/Arcticons-Team/Arcticons; https://creativecommons.org/licenses/by-sa/4.0/
+ * Balad: simplified outline of the provider’s map-pin mark.
+ */
+if ( ! function_exists( 'higer_footer_map_icon' ) ) {
+	function higer_footer_map_icon( $provider ) {
+		$paths = array(
+			'google' => array(
+				'viewbox' => '0 0 24 24',
+				'content' => '<path fill="currentColor" stroke="none" d="M19.527 4.799c1.212 2.608.937 5.678-.405 8.173-1.101 2.047-2.744 3.74-4.098 5.614-.619.858-1.244 1.75-1.669 2.727-.141.325-.263.658-.383.992-.121.333-.224.673-.34 1.008-.109.314-.236.684-.627.687h-.007c-.466-.001-.579-.53-.695-.887-.284-.874-.581-1.713-1.019-2.525-.51-.944-1.145-1.817-1.79-2.671L19.527 4.799zM8.545 7.705l-3.959 4.707c.724 1.54 1.821 2.863 2.871 4.18.247.31.494.622.737.936l4.984-5.925-.029.01c-1.741.601-3.691-.291-4.392-1.987a3.377 3.377 0 0 1-.209-.716c-.063-.437-.077-.761-.004-1.198l.001-.007zM5.492 3.149l-.003.004c-1.947 2.466-2.281 5.88-1.117 8.77l4.785-5.689-.058-.05-3.607-3.035zM14.661.436l-3.838 4.563a.295.295 0 0 1 .027-.01c1.6-.551 3.403.15 4.22 1.626.176.319.323.683.377 1.045.068.446.085.773.012 1.22l-.003.016 3.836-4.561A8.382 8.382 0 0 0 14.67.439l-.009-.003zM9.466 5.868L14.162.285l-.047-.012A8.31 8.31 0 0 0 11.986 0a8.439 8.439 0 0 0-6.169 2.766l-.016.018 3.665 3.084z"/>',
+			),
+			'neshan' => array(
+				'viewbox' => '0 0 48 48',
+				'content' => implode( '', array_map( static function ( $d ) { return '<path d="' . $d . '"/>'; }, array(
+					'm6.656 13.966l6.557 3.784m21.456 12.42l6.562 3.788m-24.643 2.64q2.116 0 4.227-.102c9.161-.499 14.27-3.68 14.926-12.232c0-6.606-5.247-11.75-12.154-12c-5.814.378-11.274 4.006-11.628 11.615c.28 4.31 1.346 6.422 4.63 12.72z',
+					'm34.908 5l5.015 10.642c2.766 5.932 2.215 10.538.783 14.79l1.164 2.306c.586 1.193.265 1.947-.784 2.35l-3.068.126c-3.224 4.14-7.561 6.788-13.604 7.151L13.093 43L8.037 32.93c-2.943-5.588-2.488-10.631-.889-15.489L5.943 15.05c-.344-1.504.221-1.961.995-2.18l3.11-.147c4.782-5.576 8.962-6.076 13.076-6.771z',
+					'm21.811 15.996l1.842 1.092c2.312-1.145 6.106.318 6.296 3.634l1.927 1.113l-1.1 1.906c1.491 2.935-1.116 6.41-3.59 6.217l-1.145 1.984l-1.834-1.059c-2.812 1.264-5.995-.66-6.324-3.651l-1.927-1.112l1.097-1.9c-1.293-3.356 1.25-6.204 3.664-6.347z',
+				) ) ),
+			),
+			'balad' => array(
+				'viewbox' => '32 32 36 36',
+				'content' => '<path d="M50 63.25c7.318 0 13.25-5.932 13.25-13.25S57.318 36.75 50 36.75H36.75V50c0 7.318 5.932 13.25 13.25 13.25Z"/><circle cx="50" cy="50" r="8.28"/><circle cx="50" cy="50" r="4.14"/>',
+			),
+		);
+		if ( ! isset( $paths[ $provider ] ) ) {
+			return '';
+		}
+		$icon = $paths[ $provider ];
+		return '<svg class="hft-map-icon" width="20" height="20" viewBox="' . $icon['viewbox'] . '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">' . $icon['content'] . '</svg>';
 	}
 }
 
@@ -323,7 +362,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   flex-direction: column;
   gap: 24px;
   padding: 28px 24px;
-  border-radius: 26px;
+  border-radius: 14px;
   border: 1px solid rgba(243, 217, 139, 0.24);
   background:
     radial-gradient(520px 220px at 90% 0%, rgba(217, 161, 59, 0.18), transparent 70%),
@@ -345,7 +384,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   align-items: center;
   gap: 7px;
   padding: 5px 14px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid rgba(217, 161, 59, 0.42);
   background: rgba(7, 15, 29, 0.5);
   color: var(--hft-gold-300);
@@ -381,7 +420,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   align-items: center;
   gap: 9px;
   padding: 13px 24px;
-  border-radius: 999px;
+  border-radius: 8px;
   background: linear-gradient(180deg, #ecc470 0%, #d9a13b 55%, #c8892a 100%);
   color: #10243e !important;
   font-size: 13px;
@@ -395,7 +434,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   align-items: center;
   gap: 9px;
   padding: 12px 22px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.38);
   background: rgba(7, 15, 29, 0.35);
   color: var(--hft-gold-200) !important;
@@ -443,7 +482,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 .higer-footer .hft-pillar-ring {
   width: 42px;
   height: 42px;
-  border-radius: 13px;
+  border-radius: 7px;
   border: 1px solid rgba(243, 217, 139, 0.26);
   background: radial-gradient(circle at 30% 25%, rgba(236, 196, 112, 0.2), rgba(7, 15, 29, 0.5));
   color: var(--hft-gold-300);
@@ -503,7 +542,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 .higer-footer .hft-crest-mark {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: 7px;
   border: 1px solid rgba(243, 217, 139, 0.4);
   background: radial-gradient(circle at 30% 25%, rgba(236, 196, 112, 0.25), rgba(7, 15, 29, 0.7));
   display: grid;
@@ -538,7 +577,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 .higer-footer .hft-hotline {
   margin-top: 20px;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 10px;
   border: 1px solid rgba(243, 217, 139, 0.18);
   background: rgba(5, 11, 22, 0.48);
   display: flex;
@@ -594,7 +633,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   align-items: center;
   gap: 7px;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.22);
   background: rgba(255, 255, 255, 0.03);
   font-size: 11.5px;
@@ -663,7 +702,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 /* ستون ۴: شوروم و مجوزهای رسمی */
 .higer-footer .hft-showroom-card {
   padding: 16px;
-  border-radius: 18px;
+  border-radius: 10px;
   border: 1px solid rgba(243, 217, 139, 0.15);
   background: rgba(5, 11, 22, 0.42);
   display: flex;
@@ -682,32 +721,14 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   color: var(--hft-gold-400);
   margin-top: 3px;
 }
-.higer-footer .hft-map-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(243, 217, 139, 0.12);
-}
-.higer-footer a.hft-map-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(243, 217, 139, 0.24);
-  background: rgba(217, 161, 59, 0.08);
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--hft-gold-200);
-  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
-}
-.higer-footer a.hft-map-link:hover {
-  border-color: var(--hft-gold-400);
-  background: rgba(217, 161, 59, 0.18);
-  color: var(--hft-gold-300);
-  transform: translateY(-1px);
-}
+/* آیکون کوچک، تک‌رنگ و شفاف؛ فقط سطح لمس لینک ۴۴ پیکسل می‌ماند. */
+.higer-footer .hft-map-links{display:flex;align-items:center;flex-wrap:wrap;gap:0;margin:0;padding:4px 0 10px;border-bottom:1px solid rgba(243,217,139,.14)}
+.higer-footer .hft-map-caption{font-size:14px;font-weight:800;margin-inline-end:8px;color:var(--hft-gold-200)}
+.higer-footer a.hft-map-link{display:inline-grid;place-items:center;box-sizing:border-box;width:44px;height:44px;flex:0 0 44px;padding:0;margin:0;border:0!important;border-radius:4px;background:transparent!important;box-shadow:none!important;color:#e6e6e6;line-height:1;transition:opacity .18s ease}
+.higer-footer a.hft-map-link svg.hft-map-icon{display:block;box-sizing:content-box;width:20px;height:20px;max-width:20px;max-height:20px;flex:none;margin:0;padding:0;color:inherit}
+.higer-footer a.hft-map-link:hover{background:transparent!important;color:#fff;opacity:.78}
+.higer-footer a.hft-map-link:focus-visible{background:transparent!important;outline:2px solid #eee;outline-offset:-3px}
+
 
 /* قاب نمادهای اعتماد و مجوزها */
 .higer-footer .hft-seals {
@@ -719,7 +740,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 .higer-footer .hft-seal-box {
   min-height: 78px;
   padding: 10px;
-  border-radius: 16px;
+  border-radius: 9px;
   border: 1px solid rgba(243, 217, 139, 0.2);
   background: rgba(255, 255, 255, 0.96);
   display: flex;
@@ -731,7 +752,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 
 .higer-footer .hft-seal-luxury {
   padding: 12px;
-  border-radius: 16px;
+  border-radius: 9px;
   border: 1px solid rgba(243, 217, 139, 0.18);
   background: linear-gradient(160deg, rgba(18, 38, 67, 0.55), rgba(5, 11, 22, 0.65));
   display: flex;
@@ -798,7 +819,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   align-items: center;
   gap: 7px;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.26);
   background: rgba(255, 255, 255, 0.03);
   color: var(--hft-gold-300);
@@ -906,14 +927,20 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 		}
 
 		$has_seals  = ! empty( $cfg['trust']['enamad_html'] ) || ! empty( $cfg['trust']['samandehi_html'] );
-		$map_q      = ! empty( $cfg['store']['map_query'] ) ? $cfg['store']['map_query'] : '';
-		$map_url    = ! empty( $cfg['store']['map_url'] )
-			? $cfg['store']['map_url']
-			: ( '' !== $map_q ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $map_q ) : '' );
-		$has_coords = isset( $cfg['store']['lat'], $cfg['store']['lng'] ) && is_numeric( $cfg['store']['lat'] ) && is_numeric( $cfg['store']['lng'] );
-		$neshan_url = ! empty( $cfg['store']['neshan_url'] )
-			? $cfg['store']['neshan_url']
-			: ( $has_coords ? 'https://nshn.ir/?lat=' . rawurlencode( (string) $cfg['store']['lat'] ) . '&lng=' . rawurlencode( (string) $cfg['store']['lng'] ) : '' );
+		$store = $cfg['store'];
+		$lat = $store['lat'] ?? null;
+		$lng = $store['lng'] ?? null;
+		$has_coords = is_numeric( $lat ) && is_numeric( $lng ) && abs( (float) $lat ) <= 90 && abs( (float) $lng ) <= 180;
+		$destination = $has_coords ? $lat . ',' . $lng : trim( (string) ( $store['map_query'] ?? '' ) );
+		// ترتیب مختصات در لینک مسیر بلد، طول و سپس عرض جغرافیایی است.
+		$map_providers = array(
+			'google' => array( 'label' => 'گوگل مپ', 'url' => ! empty( $store['map_url'] ) ? $store['map_url'] : ( '' !== $destination ? 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode( $destination ) : '' ) ),
+			'neshan' => array( 'label' => 'نشان', 'url' => ! empty( $store['neshan_url'] ) ? $store['neshan_url'] : ( $has_coords ? 'https://nshn.ir/?lat=' . rawurlencode( (string) $lat ) . '&lng=' . rawurlencode( (string) $lng ) : '' ) ),
+			'balad'  => array( 'label' => 'بلد', 'url' => ! empty( $store['balad_url'] ) ? $store['balad_url'] : ( $has_coords ? 'https://balad.ir/directions/driving?destination=' . rawurlencode( $lng . ',' . $lat ) : '' ) ),
+		);
+		$map_providers = array_filter( $map_providers, static function ( $provider ) {
+			return ! empty( $provider['url'] ) && '' !== esc_url( $provider['url'], array( 'https', 'http' ) );
+		} );
 
 		ob_start();
 		echo higer_footer_assets(); // phpcs:ignore
@@ -1048,6 +1075,16 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 					<span class="hft-info-ico"><?php echo higer_footer_icon( 'pin', 15 ); // phpcs:ignore ?></span>
 					<span><?php echo esc_html( $cfg['store']['address'] ); ?></span>
 				</div>
+				<?php if ( $map_providers ) : ?>
+				<nav class="hft-map-links" aria-label="مسیریابی به فروشگاه هیگر">
+					<strong class="hft-map-caption">مسیریابی</strong>
+					<?php foreach ( $map_providers as $provider_key => $provider ) : ?>
+					<a class="hft-map-link" href="<?php echo esc_url( $provider['url'] ); ?>" rel="noopener noreferrer" target="_blank" aria-label="<?php echo esc_attr( 'مسیریابی با ' . $provider['label'] . ' (در تب جدید)' ); ?>" title="<?php echo esc_attr( $provider['label'] ); ?>">
+						<?php echo higer_footer_map_icon( $provider_key ); // Only bundled static images. ?>
+					</a>
+					<?php endforeach; ?>
+				</nav>
+				<?php endif; ?>
 				<div class="hft-info-row">
 					<span class="hft-info-ico"><?php echo higer_footer_icon( 'clock', 15 ); // phpcs:ignore ?></span>
 					<span><?php echo esc_html( $cfg['store']['hours'] ); ?></span>
@@ -1058,22 +1095,7 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 					<a href="mailto:<?php echo esc_attr( $cfg['store']['email'] ); ?>" style="direction:ltr;unicode-bidi:embed"><?php echo esc_html( $cfg['store']['email'] ); ?></a>
 				</div>
 				<?php endif; ?>
-				<?php if ( '' !== $map_url || '' !== $neshan_url ) : ?>
-				<div class="hft-map-links">
-					<?php if ( '' !== $map_url ) : ?>
-						<a href="<?php echo esc_url( $map_url ); ?>" target="_blank" rel="noopener noreferrer" class="hft-map-link">
-							<?php echo higer_footer_icon( 'navigate', 13 ); // phpcs:ignore ?>
-							<span>مسیریابی در گوگل‌مپ</span>
-						</a>
-					<?php endif; ?>
-					<?php if ( '' !== $neshan_url ) : ?>
-						<a href="<?php echo esc_url( $neshan_url ); ?>" target="_blank" rel="noopener noreferrer" class="hft-map-link">
-							<?php echo higer_footer_icon( 'pin', 13 ); // phpcs:ignore ?>
-							<span>نشان</span>
-						</a>
-					<?php endif; ?>
-				</div>
-				<?php endif; ?>
+
 			</div>
 
 			<div class="hft-seals">
