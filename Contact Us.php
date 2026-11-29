@@ -1,4 +1,5 @@
 <?php
+<?php
 /**
  * Higer Contact — صفحه «تماس با ما» تشک هیگر | نسخه بدون بیلد (v1.2)
  * =====================================================================
@@ -274,9 +275,10 @@ if ( ! function_exists( 'higer_contact_process' ) ) {
 		$len   = static function ( $text ) {
 			return function_exists( 'mb_strlen' ) ? mb_strlen( $text, 'UTF-8' ) : strlen( $text );
 		};
-		$fail  = static function ( $message ) {
+		$fail  = static function ( $message, $status = 422 ) {
 			return array(
 				'ok'      => false,
+				'status'  => (int) $status,
 				'message' => $message,
 			);
 		};
@@ -295,10 +297,10 @@ if ( ! function_exists( 'higer_contact_process' ) ) {
 		$hourly_limit = max( 1, (int) $form['hourly_limit'] );
 
 		if ( higer_core_rl_hit( 'contact_try|' . $ip, HOUR_IN_SECONDS ) > $hourly_limit * 4 ) {
-			return $fail( 'تعداد تلاش‌ها زیاد بود. لطفاً بعداً دوباره امتحان کنید یا تلفنی تماس بگیرید.' );
+			return $fail( 'تعداد تلاش‌ها زیاد بود. لطفاً بعداً دوباره امتحان کنید یا تلفنی تماس بگیرید.', 429 );
 		}
 		if ( higer_core_rl_count( 'contact_ok|' . $ip ) >= $hourly_limit ) {
-			return $fail( 'سقف ارسال پیام در یک ساعت تکمیل شده است. لطفاً تلفنی با ما در ارتباط باشید.' );
+			return $fail( 'سقف ارسال پیام در یک ساعت تکمیل شده است. لطفاً تلفنی با ما در ارتباط باشید.', 429 );
 		}
 
 		/* ۳) توکن امضاشده (مسیر جاوااسکریپت) یا nonce وردپرس (مسیر بدون جاوااسکریپت). */
@@ -412,7 +414,7 @@ if ( ! function_exists( 'higer_contact_process' ) ) {
 		$sent = wp_mail( $to, $subject, $body, $headers );
 
 		if ( ! $sent && ! $post_id ) {
-			return $fail( 'ارسال پیام با خطا مواجه شد. لطفاً از طریق تماس تلفنی با ما در ارتباط باشید.' );
+			return $fail( 'ارسال پیام با خطا مواجه شد. لطفاً از طریق تماس تلفنی با ما در ارتباط باشید.', 500 );
 		}
 
 		higer_core_rl_hit( 'contact_ok|' . $ip, HOUR_IN_SECONDS );
@@ -441,8 +443,16 @@ if ( ! function_exists( 'higer_contact_token_ajax' ) ) {
 /* پاسخ AJAX */
 if ( ! function_exists( 'higer_contact_ajax' ) ) {
 	function higer_contact_ajax() {
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
+
+		if ( 'POST' !== $method ) {
+			wp_send_json( array( 'ok' => false, 'message' => 'روش درخواست نامعتبر است.' ), 405 );
+		}
+
 		$result = higer_contact_process( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification
-		wp_send_json( $result );
+		$status = isset( $result['status'] ) ? (int) $result['status'] : ( ! empty( $result['ok'] ) ? 200 : 422 );
+
+		wp_send_json( $result, $status );
 	}
 	if ( function_exists( 'add_action' ) ) {
 		add_action( 'wp_ajax_higer_contact', 'higer_contact_ajax' );
