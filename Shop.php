@@ -36,6 +36,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/* ---------------------------------------------------------------------------
+   وابستگی: توابع higer_core_* (هسته‌ی مشترک) در Header.php تعریف شده‌اند.
+   اسنیپت Header.php باید فعال باشد و Priority آن روی 1 باشد.
+   --------------------------------------------------------------------------- */
+
 /* ============================================================
    بخش ۱ — تنظیمات (فقط اینجا را ویرایش کنید)
    ============================================================ */
@@ -436,40 +441,92 @@ if ( ! function_exists( 'higer_shop_collect_product' ) ) {
 		$size_map = array();
 		foreach ( higer_shop_terms( $id, $size_tax ) as $st ) {
 			$size_map[ $st->slug ] = array(
-				'label'       => higer_shop_size_text( $st->slug, $st->name ),
-				'sub'         => isset( $cfg['size_labels'][ $st->slug ] ) ? $cfg['size_labels'][ $st->slug ] : '',
-				'vid'         => 0,
-				'price'       => 0.0,
-				'priceText'   => '',
-				'regularText' => '',
-				'inStock'     => (bool) $item->is_in_stock(),
+				'label'        => higer_shop_size_text( $st->slug, $st->name ),
+				'sub'          => isset( $cfg['size_labels'][ $st->slug ] ) ? $cfg['size_labels'][ $st->slug ] : '',
+				'vid'          => 0,
+				'price'        => 0.0,
+				'priceText'    => '',
+				'regularText'  => '',
+				'inStock'      => (bool) $item->is_in_stock(),
+				'attrs'        => array(),
+				'required_attrs' => array(),
 			);
 		}
 
 		if ( $variable ) {
 			$vars = (array) $item->get_available_variations();
 			if ( $vars ) {
+				/* همه‌ی ویژگی‌هایی که در این محصول «برای متغیرها استفاده می‌شوند» با مقادیر مجازشان.
+				   اگر متغیری برای یک ویژگی «هر مقدار» ثبت شده باشد، ووکامرس هنگام افزودن به سبد
+				   مقدار آن را می‌خواهد؛ وگرنه خطای «… یک فیلد الزامی است» می‌دهد. */
+				$var_parent_attrs = array();
+				foreach ( (array) $item->get_variation_attributes() as $v_raw_name => $v_raw_options ) {
+					$v_raw_name = (string) $v_raw_name;
+					$term_names = array();
+					if ( taxonomy_exists( $v_raw_name ) ) {
+						foreach ( higer_shop_terms( $id, $v_raw_name ) as $term ) {
+							$term_names[ $term->slug ] = $term->name;
+						}
+					}
+					$values = array();
+					foreach ( (array) $v_raw_options as $option ) {
+						$option = (string) $option;
+						if ( '' === $option ) {
+							continue;
+						}
+						$values[] = array(
+							'slug' => $option,
+							'name' => higer_shop_fa( isset( $term_names[ $option ] ) ? $term_names[ $option ] : $option ),
+						);
+					}
+					$var_parent_attrs[ sanitize_title( $v_raw_name ) ] = array(
+						'label'  => wc_attribute_label( $v_raw_name, $item ),
+						'values' => $values,
+					);
+				}
 				$any_var = null;
 				foreach ( $vars as $v ) {
 					if ( isset( $v['variation_is_active'] ) && ! $v['variation_is_active'] ) {
 						continue;
 					}
 					$v_size = '';
+					$attrs  = array();
 					foreach ( (array) $v['attributes'] as $ak => $av ) {
 						$clean_k = preg_replace( '/^attribute_/', '', (string) $ak );
-						if ( $clean_k === $size_tax || $clean_k === $size_key ) {
-							$v_size = (string) $av;
+						$av       = (string) $av;
+						if ( '' === $av ) {
+							continue;
 						}
+						$attrs[ $clean_k ] = $av;
+						if ( $clean_k === $size_tax || $clean_k === $size_key ) {
+							$v_size = $av;
+						}
+					}
+					/* ویژگی‌هایی که این متغیر مقدارشان را ثابت نکرده است («هر مقدار») */
+					$required_attrs = array();
+					foreach ( $var_parent_attrs as $clean_name => $parent_attr ) {
+						if ( isset( $attrs[ $clean_name ] ) || empty( $parent_attr['values'] ) ) {
+							continue;
+						}
+						$required_attrs[] = array(
+							'key'    => $clean_name,
+							'label'  => $parent_attr['label'],
+							'values' => $parent_attr['values'],
+						);
 					}
 					$vp = (float) $v['display_price'];
 					$vr = isset( $v['display_regular_price'] ) ? (float) $v['display_regular_price'] : $vp;
 					$vi = ! empty( $v['is_in_stock'] );
 					$entry = array(
-						'vid'         => (int) $v['variation_id'],
-						'price'       => $vp,
-						'priceText'   => $vp > 0 ? higer_shop_money( $vp ) : '',
-						'regularText' => $vr > $vp ? higer_shop_money( $vr ) : '',
-						'inStock'     => $vi,
+						'vid'          => (int) $v['variation_id'],
+						'minQty'       => max( 1, (int) ( $v['min_qty'] ?? 1 ) ),
+						'maxQty'       => (int) ( $v['max_qty'] ?? 0 ),
+						'price'        => $vp,
+						'priceText'    => $vp > 0 ? higer_shop_money( $vp ) : '',
+						'regularText'  => $vr > $vp ? higer_shop_money( $vr ) : '',
+						'inStock'      => $vi,
+						'attrs'        => $attrs,
+						'required_attrs' => $required_attrs,
 					);
 					if ( '' === $v_size ) {
 						if ( null === $any_var || $vp < $any_var['price'] ) {
@@ -601,6 +658,7 @@ if ( ! function_exists( 'higer_shop_collect_product' ) ) {
 			'purchasable'=> (bool) $item->is_purchasable(),
 			'onSale'     => (bool) $item->is_on_sale(),
 			'minQty'     => max( 1, (int) $item->get_min_purchase_quantity() ),
+			'maxQty'     => (int) $item->get_max_purchase_quantity(),
 			'image'      => $image ? (string) $image : '',
 			'min'        => $min,
 			'max'        => $max,
@@ -688,7 +746,7 @@ if ( ! function_exists( 'higer_shop_catalog' ) ) {
 		$cached = false;
 		if ( $hours > 0 && function_exists( 'get_transient' ) ) {
 			$ver    = class_exists( 'WC_Cache_Helper' ) ? WC_Cache_Helper::get_transient_version( 'product' ) : '';
-			$ckey   = 'higer_shop_' . md5( wp_json_encode( array( 3, $ver, $cfg['attributes'], $cfg['size_labels'], $cfg['cores'], $cfg['term_titles'] ) ) );
+			$ckey   = 'higer_shop_' . md5( wp_json_encode( array( 5, $ver, $cfg['attributes'], $cfg['size_labels'], $cfg['cores'], $cfg['term_titles'] ) ) );
 			$cached = get_transient( $ckey );
 		}
 		if ( is_array( $cached ) && isset( $cached['products'] ) ) {
@@ -1146,14 +1204,14 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ---------- نشان‌ها و دکمه‌های مشترک ---------- */
-.higer-shop .hs-kicker{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(217,161,59,.5);background:rgba(255,255,255,.78);color:var(--hs-gold-600);border-radius:9999px;padding:5px 14px;font-size:11px;font-weight:800;line-height:1.6}
+.higer-shop .hs-kicker{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(217,161,59,.5);background:rgba(255,255,255,.78);color:var(--hs-gold-600);border-radius:8px;padding:5px 14px;font-size:13px;font-weight:800;line-height:1.6}
 .higer-shop .hs-kicker.is-dark{background:rgba(7,15,29,.55);color:var(--hs-gold-300);border-color:rgba(217,161,59,.4)}
 .higer-shop .hs-gold-text{background:linear-gradient(175deg,#f8ead0 8%,#e7b95c 35%,#d9a13b 52%,#a86f1c 78%,#e7b95c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.higer-shop :is(a,button).hs-btn-gold{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;overflow:hidden;border:0;border-radius:9999px;padding:12px 22px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hs-navy-900);font-size:13px;font-weight:900;line-height:1.4;white-space:nowrap;box-shadow:0 10px 24px rgba(217,161,59,.35),inset 0 1px 0 rgba(255,255,255,.75);transition:transform .2s,filter .2s}
+.higer-shop :is(a,button).hs-btn-gold{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;overflow:hidden;border:0;border-radius:8px;padding:12px 22px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hs-navy-900);font-size:13px;font-weight:900;line-height:1.4;white-space:nowrap;box-shadow:0 10px 24px rgba(217,161,59,.35),inset 0 1px 0 rgba(255,255,255,.75);transition:transform .2s,filter .2s}
 .higer-shop :is(a,button).hs-btn-gold:is(:hover,:focus){background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hs-navy-900)}
 .higer-shop :is(a,button).hs-btn-gold:hover{transform:translateY(-2px);filter:brightness(1.04)}
 .higer-shop button.hs-btn-gold:disabled{cursor:not-allowed;opacity:.5;filter:grayscale(.5);transform:none;box-shadow:none}
-.higer-shop .hs-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:9999px;background:var(--hs-gold-500);color:var(--hs-navy-900);font-size:11px;font-weight:900;line-height:1}
+.higer-shop .hs-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:9999px;background:var(--hs-gold-500);color:var(--hs-navy-900);font-size:13px;font-weight:900;line-height:1}
 
 /* ---------- مسیر صفحه (داخل سربرگ و روی همان پس‌زمینه) و پیام‌ها ---------- */
 .higer-shop .hs-crumbs{margin-bottom:32px;border-bottom:1px solid rgba(243,217,139,.16)}
@@ -1165,11 +1223,11 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-crumbs [aria-current]{color:var(--hs-cream);font-weight:900}
 .higer-shop .hs-crumbs-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .higer-shop .hs-crumbs-row ol{flex:1;min-width:0}
-.higer-shop a.hs-back-shop{display:inline-flex;flex:none;align-items:center;gap:6px;padding:5px 12px;border:1px solid rgba(243,217,139,.26);border-radius:9999px;background:rgba(7,15,29,.35);color:var(--hs-gold-300);font-size:11px;font-weight:800;white-space:nowrap;transition:border-color .2s,background .2s,color .2s}
+.higer-shop a.hs-back-shop{display:inline-flex;flex:none;align-items:center;gap:6px;padding:5px 12px;border:1px solid rgba(243,217,139,.26);border-radius:8px;background:rgba(7,15,29,.35);color:var(--hs-gold-300);font-size:13px;font-weight:800;white-space:nowrap;transition:border-color .2s,background .2s,color .2s}
 .higer-shop a.hs-back-shop:hover{border-color:var(--hs-gold-400);background:rgba(217,161,59,.2);color:#fff}
 @media(max-width:639px){.higer-shop a.hs-back-shop{margin-bottom:10px}}
 .higer-shop .hs-notices{padding-block:16px 8px}
-.higer-shop .hs-notices :is(.woocommerce-message,.woocommerce-info,.woocommerce-error){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:14px 18px;border:1px solid var(--hs-line);border-radius:16px;background:#fff;font-size:13px;font-weight:700;box-shadow:0 10px 24px rgba(16,36,62,.06)}
+.higer-shop .hs-notices :is(.woocommerce-message,.woocommerce-info,.woocommerce-error){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:14px 18px;border:1px solid var(--hs-line);border-radius:9px;background:#fff;font-size:13px;font-weight:700;box-shadow:0 10px 24px rgba(16,36,62,.06)}
 
 /* ---------- سربرگ فروشگاه و نوار دسته‌بندی سریع ---------- */
 .higer-shop .hs-hero{position:relative;overflow:hidden;padding-block:0 24px;background:radial-gradient(960px 440px at 85% -10%,rgba(217,161,59,.18),transparent 60%),radial-gradient(800px 420px at -10% 110%,rgba(43,78,119,.35),transparent 55%),linear-gradient(160deg,#0b1a30 0%,#10243e 48%,#16304f 100%);color:var(--hs-cream)}
@@ -1178,32 +1236,32 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-hero>*{position:relative}
 .higer-shop .hs-hero-grid{display:grid;gap:20px;align-items:center}
 @media(min-width:1024px){.higer-shop .hs-hero-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,320px)}}
-.higer-shop .hs-hero-title{margin-top:12px;font-size:26px;line-height:1.4;color:#fff}
-@media(min-width:640px){.higer-shop .hs-hero-title{font-size:34px}}
-.higer-shop .hs-hero-sub{margin-top:8px;max-width:680px;font-size:13px;line-height:2;color:rgba(248,234,208,.85)}
-.higer-shop a.hs-hero-finder{position:relative;display:flex;align-items:center;gap:12px;max-width:520px;margin-top:18px;padding:12px 14px;border:1.5px solid rgba(217,161,59,.6);border-radius:20px;background:radial-gradient(320px 130px at 92% 0%,rgba(217,161,59,.26),transparent 70%),linear-gradient(155deg,rgba(16,36,62,.9),rgba(24,50,80,.9));color:var(--hs-cream);box-shadow:0 14px 32px rgba(7,15,29,.35);transition:transform .22s,border-color .22s}
+.higer-shop .hs-hero-title{margin-top:12px;font-size:30px;line-height:1.4;color:#fff}
+@media(min-width:640px){.higer-shop .hs-hero-title{font-size:38px}}
+.higer-shop .hs-hero-sub{margin-top:8px;max-width:680px;font-size:15px;line-height:2;color:rgba(248,234,208,.85)}
+.higer-shop a.hs-hero-finder{position:relative;display:flex;align-items:center;gap:12px;max-width:520px;margin-top:18px;padding:12px 14px;border:1.5px solid rgba(217,161,59,.6);border-radius:11px;background:radial-gradient(320px 130px at 92% 0%,rgba(217,161,59,.26),transparent 70%),linear-gradient(155deg,rgba(16,36,62,.9),rgba(24,50,80,.9));color:var(--hs-cream);box-shadow:0 14px 32px rgba(7,15,29,.35);transition:transform .22s,border-color .22s}
 .higer-shop a.hs-hero-finder:hover{transform:translateY(-2px);border-color:var(--hs-gold-400);color:var(--hs-cream)}
 .higer-shop .hs-hero-finder .hs-finder-ico{position:relative}
 .higer-shop .hs-hero-finder .hs-finder-ico::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border:2px solid #0b1a30;border-radius:50%;background:var(--hs-gold-300);animation:hs-finder-pulse 2.2s infinite}
 @keyframes hs-finder-pulse{0%,100%{box-shadow:0 0 0 0 rgba(243,217,139,.75)}65%{box-shadow:0 0 0 7px rgba(243,217,139,0)}}
 .higer-shop .hs-hero-finder .hs-finder-copy{flex:1;min-width:0}
 .higer-shop .hs-hero-finder .hs-finder-copy b{display:block;font-size:13px;font-weight:900;color:var(--hs-gold-300)}
-.higer-shop .hs-hero-finder .hs-finder-copy small{display:block;margin-top:2px;font-size:11px;font-weight:700;line-height:1.7;color:rgba(250,247,239,.85)}
-.higer-shop .hs-hero-finder .hs-finder-go{display:inline-flex;flex:none;align-items:center;gap:3px;padding:6px 11px;border-radius:9999px;border:1px solid rgba(243,217,139,.45);background:rgba(217,161,59,.2);font-size:11px;font-weight:900;color:var(--hs-gold-300);transition:background .2s,color .2s}
+.higer-shop .hs-hero-finder .hs-finder-copy small{display:block;margin-top:2px;font-size:13px;font-weight:700;line-height:1.7;color:rgba(250,247,239,.85)}
+.higer-shop .hs-hero-finder .hs-finder-go{display:inline-flex;flex:none;align-items:center;gap:3px;padding:6px 11px;border-radius:8px;border:1px solid rgba(243,217,139,.45);background:rgba(217,161,59,.2);font-size:13px;font-weight:900;color:var(--hs-gold-300);transition:background .2s,color .2s}
 .higer-shop .hs-hero-finder:hover .hs-finder-go{background:var(--hs-gold-500);border-color:var(--hs-gold-500);color:var(--hs-navy-900)}
 .higer-shop .hs-hero-art{display:none}
-@media(min-width:1024px){.higer-shop .hs-hero-art{display:flex;align-items:center;justify-content:center;padding:12px 18px;border:1px solid rgba(243,217,139,.2);border-radius:22px;background:rgba(7,15,29,.42);backdrop-filter:blur(8px)}}
+@media(min-width:1024px){.higer-shop .hs-hero-art{display:flex;align-items:center;justify-content:center;padding:12px 18px;border:1px solid rgba(243,217,139,.2);border-radius:12px;background:rgba(7,15,29,.42);backdrop-filter:blur(8px)}}
 .higer-shop .hs-hero-art .hs-core-svg{width:100%;max-width:260px;height:auto}
 .higer-shop .hs-cat-strip-wrap{margin-top:22px}
 .higer-shop .hs-cat-strip{display:flex;gap:8px;padding-bottom:4px;overflow-x:auto;scrollbar-width:none}
 .higer-shop .hs-cat-strip::-webkit-scrollbar{display:none}
-.higer-shop button.hs-cat-pill{display:inline-flex;flex:none;align-items:center;gap:8px;padding:8px 14px;border:1px solid rgba(243,217,139,.22);border-radius:9999px;background:rgba(7,15,29,.45);color:var(--hs-cream);font-size:12px;font-weight:800;white-space:nowrap;transition:border-color .2s,background .2s,color .2s}
-.higer-shop button.hs-cat-pill.is-sub{font-size:11px;opacity:.92}
+.higer-shop button.hs-cat-pill{display:inline-flex;flex:none;align-items:center;gap:8px;padding:8px 14px;border:1px solid rgba(243,217,139,.22);border-radius:8px;background:rgba(7,15,29,.45);color:var(--hs-cream);font-size:12px;font-weight:800;white-space:nowrap;transition:border-color .2s,background .2s,color .2s}
+.higer-shop button.hs-cat-pill.is-sub{font-size:13px;opacity:.92}
 .higer-shop button.hs-cat-pill:hover{border-color:rgba(243,217,139,.6);background:rgba(24,50,80,.75)}
 .higer-shop button.hs-cat-pill[aria-pressed="true"]{border-color:var(--hs-gold-500);background:linear-gradient(180deg,#ecc470 0%,#d9a13b 60%,#c8892a 100%);color:var(--hs-navy-900);box-shadow:0 8px 20px rgba(217,161,59,.32)}
-.higer-shop .hs-cat-pill span{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:9999px;background:rgba(255,255,255,.12);font-size:10px;font-weight:900}
+.higer-shop .hs-cat-pill span{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:9999px;background:rgba(255,255,255,.12);font-size:12px;font-weight:900}
 .higer-shop button.hs-cat-pill[aria-pressed="true"] span{background:rgba(16,36,62,.16);color:var(--hs-navy-900)}
-.higer-shop a.hs-cat-pill{display:inline-flex;flex:none;align-items:center;gap:8px;padding:8px 14px;border:1px solid rgba(243,217,139,.22);border-radius:9999px;background:rgba(7,15,29,.45);color:var(--hs-cream);font-size:12px;font-weight:800;white-space:nowrap;transition:border-color .2s,background .2s,color .2s}
+.higer-shop a.hs-cat-pill{display:inline-flex;flex:none;align-items:center;gap:8px;padding:8px 14px;border:1px solid rgba(243,217,139,.22);border-radius:8px;background:rgba(7,15,29,.45);color:var(--hs-cream);font-size:12px;font-weight:800;white-space:nowrap;transition:border-color .2s,background .2s,color .2s}
 .higer-shop a.hs-cat-pill:hover{border-color:rgba(243,217,139,.65);background:rgba(24,50,80,.78);color:#fff}
 .higer-shop a.hs-cat-pill.is-active,.higer-shop a.hs-cat-pill[aria-current="page"]{border-color:var(--hs-gold-500);background:linear-gradient(180deg,#ecc470 0%,#d9a13b 60%,#c8892a 100%);color:var(--hs-navy-900);box-shadow:0 8px 20px rgba(217,161,59,.32)}
 .higer-shop a.hs-cat-pill.is-active span,.higer-shop a.hs-cat-pill[aria-current="page"] span{background:rgba(16,36,62,.16);color:var(--hs-navy-900)}
@@ -1224,38 +1282,38 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-hero.is-theme-mattress{background:radial-gradient(900px 440px at 18% 0%,rgba(217,161,59,.22),transparent 58%),radial-gradient(780px 420px at 88% 105%,rgba(43,78,119,.36),transparent 58%),linear-gradient(155deg,#081526 0%,#10243e 48%,#183556 100%)}
 .higer-shop .hs-hero.is-category .hs-hero-grid{gap:24px}
 @media(min-width:1024px){.higer-shop .hs-hero.is-category .hs-hero-grid{grid-template-columns:minmax(0,1.45fr) minmax(0,360px);gap:36px}}
-.higer-shop .hs-hero.is-category .hs-hero-title{font-size:28px;line-height:1.38}
-@media(min-width:640px){.higer-shop .hs-hero.is-category .hs-hero-title{font-size:38px}}
-.higer-shop .hs-hero.is-category .hs-hero-sub{margin-top:10px;max-width:660px;font-size:13.5px;line-height:2.05;color:rgba(250,247,239,.86)}
+.higer-shop .hs-hero.is-category .hs-hero-title{font-size:32px;line-height:1.38}
+@media(min-width:640px){.higer-shop .hs-hero.is-category .hs-hero-title{font-size:42px}}
+.higer-shop .hs-hero.is-category .hs-hero-sub{margin-top:10px;max-width:660px;font-size:15px;line-height:2.05;color:rgba(250,247,239,.86)}
 .higer-shop .hs-cat-traits{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.higer-shop .hs-cat-traits li{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid rgba(243,217,139,.24);border-radius:9999px;background:rgba(7,15,29,.36);font-size:11.5px;font-weight:700;color:var(--hs-gold-200)}
+.higer-shop .hs-cat-traits li{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid rgba(243,217,139,.24);border-radius:8px;background:rgba(7,15,29,.36);font-size:13px;font-weight:700;color:var(--hs-gold-200)}
 .higer-shop .hs-cat-traits li .hs-i{color:var(--hs-gold-400)}
-.higer-shop .hs-cat-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:20px;max-width:640px;overflow:hidden;border:1px solid rgba(243,217,139,.2);border-radius:16px;background:rgba(243,217,139,.14)}
+.higer-shop .hs-cat-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:20px;max-width:640px;overflow:hidden;border:1px solid rgba(243,217,139,.2);border-radius:9px;background:rgba(243,217,139,.14)}
 @media(min-width:640px){.higer-shop .hs-cat-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
 .higer-shop .hs-cat-stat{padding:11px 14px;background:rgba(7,15,29,.52);backdrop-filter:blur(6px)}
-.higer-shop .hs-cat-stat small{display:block;font-size:10px;font-weight:700;color:rgba(248,234,208,.68)}
+.higer-shop .hs-cat-stat small{display:block;font-size:12px;font-weight:700;color:rgba(248,234,208,.68)}
 .higer-shop .hs-cat-stat b{display:block;margin-top:2px;font-size:13px;font-weight:900;color:#fff;line-height:1.5}
-.higer-shop .hs-hero-art.is-cat{display:none;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;padding:18px;border:1px solid rgba(243,217,139,.28);border-radius:24px;background:radial-gradient(280px 180px at 50% 0%,rgba(243,217,139,.12),transparent 75%),rgba(7,15,29,.5);box-shadow:0 24px 52px rgba(4,10,20,.38);backdrop-filter:blur(10px)}
+.higer-shop .hs-hero-art.is-cat{display:none;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;padding:18px;border:1px solid rgba(243,217,139,.28);border-radius:13px;background:radial-gradient(280px 180px at 50% 0%,rgba(243,217,139,.12),transparent 75%),rgba(7,15,29,.5);box-shadow:0 24px 52px rgba(4,10,20,.38);backdrop-filter:blur(10px)}
 @media(min-width:1024px){.higer-shop .hs-hero-art.is-cat{display:flex}}
-.higer-shop .hs-hero-art.is-cat .hs-cat-art-stage{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:16/10;overflow:hidden;border-radius:16px;border:1px solid rgba(243,217,139,.14);background:rgba(7,15,29,.42);padding:12px}
+.higer-shop .hs-hero-art.is-cat .hs-cat-art-stage{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:16/10;overflow:hidden;border-radius:9px;border:1px solid rgba(243,217,139,.14);background:rgba(7,15,29,.42);padding:12px}
 .higer-shop .hs-hero-art.is-cat .hs-cat-art-stage.has-img{padding:0}
 .higer-shop .hs-hero-art.is-cat .hs-cat-art-stage img{width:100%;height:100%;object-fit:cover}
 .higer-shop .hs-hero-art.is-cat .hs-core-svg{width:100%;max-width:290px;height:auto}
-.higer-shop .hs-cat-art-cap{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:800;color:var(--hs-gold-300)}
-.higer-shop a.hs-cat-finder-mini{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border:1px solid rgba(217,161,59,.42);border-radius:14px;background:rgba(217,161,59,.14);color:var(--hs-gold-200);font-size:11px;font-weight:800;line-height:1.6;transition:background .2s,border-color .2s,color .2s}
+.higer-shop .hs-cat-art-cap{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:800;color:var(--hs-gold-300)}
+.higer-shop a.hs-cat-finder-mini{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border:1px solid rgba(217,161,59,.42);border-radius:8px;background:rgba(217,161,59,.14);color:var(--hs-gold-200);font-size:13px;font-weight:800;line-height:1.6;transition:background .2s,border-color .2s,color .2s}
 .higer-shop a.hs-cat-finder-mini:hover{background:var(--hs-gold-500);border-color:var(--hs-gold-500);color:var(--hs-navy-900)}
 .higer-shop a.hs-cat-finder-mini>span{display:inline-flex;align-items:center;gap:6px;min-width:0}
-.higer-shop .hs-cat-strip-label{display:inline-flex;flex:none;align-items:center;font-size:11px;font-weight:800;color:rgba(248,234,208,.72);padding-inline-end:4px;white-space:nowrap}
+.higer-shop .hs-cat-strip-label{display:inline-flex;flex:none;align-items:center;font-size:13px;font-weight:800;color:rgba(248,234,208,.72);padding-inline-end:4px;white-space:nowrap}
 .higer-shop .hs-cat-nav-row{display:flex;align-items:center;gap:8px;padding-top:16px;margin-top:22px;border-top:1px solid rgba(243,217,139,.14);overflow-x:auto;scrollbar-width:none}
 .higer-shop .hs-cat-nav-row::-webkit-scrollbar{display:none}
-.higer-shop a.hs-cat-row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border-radius:10px;font-size:12px;font-weight:700;color:var(--hs-navy-800);transition:background .15s,color .15s}
+.higer-shop a.hs-cat-row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border-radius:6px;font-size:12px;font-weight:700;color:var(--hs-navy-800);transition:background .15s,color .15s}
 .higer-shop a.hs-cat-row:hover{background:var(--hs-cream);color:var(--hs-navy-900)}
 .higer-shop a.hs-cat-row[aria-current="page"]{background:#fdf3d8;font-weight:900;color:var(--hs-navy-900)}
 .higer-shop a.hs-cat-row[aria-current="page"] .hs-radio{border-color:var(--hs-gold-600);background:var(--hs-gold-500);box-shadow:inset 0 0 0 3px #fff}
-.higer-shop a.hs-cat-all-link{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;padding:8px 10px;border-top:1px dashed var(--hs-line);font-size:11px;font-weight:800;color:var(--hs-gold-600)}
+.higer-shop a.hs-cat-all-link{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;padding:8px 10px;border-top:1px dashed var(--hs-line);font-size:13px;font-weight:800;color:var(--hs-gold-600)}
 .higer-shop a.hs-cat-all-link:hover{color:var(--hs-navy-900)}
 .higer-shop .hs-cat-guide-sec{padding:0 0 48px;background:var(--hs-paper)}
-.higer-shop .hs-cat-guide{padding:24px;border:1px solid var(--hs-line);border-radius:24px;background:#fff;box-shadow:0 12px 30px rgba(16,36,62,.05)}
+.higer-shop .hs-cat-guide{padding:24px;border:1px solid var(--hs-line);border-radius:13px;background:#fff;box-shadow:0 12px 30px rgba(16,36,62,.05)}
 @media(min-width:640px){.higer-shop .hs-cat-guide{padding:32px 36px}}
 .higer-shop .hs-cat-guide h2.hs-cat-guide-title{margin:10px 0 0;font-size:20px;font-weight:900;color:var(--hs-navy-900)}
 .higer-shop .hs-cat-guide-body{position:relative;margin-top:14px;font-size:14px;line-height:2.1;color:var(--hs-navy-700)}
@@ -1266,7 +1324,7 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-cat-guide-body a{color:var(--hs-gold-600);text-decoration:underline;text-underline-offset:3px}
 .higer-shop .hs-cat-guide-body.is-clamped{max-height:220px;overflow:hidden}
 .higer-shop .hs-cat-guide-body.is-clamped::after{content:"";position:absolute;inset-inline:0;bottom:0;height:84px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 90%);pointer-events:none}
-.higer-shop button.hs-cat-guide-btn{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:9px 18px;border:1.5px solid var(--hs-line);border-radius:9999px;background:var(--hs-cream);font-size:12px;font-weight:900;color:var(--hs-navy-900);transition:border-color .2s,background .2s}
+.higer-shop button.hs-cat-guide-btn{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:9px 18px;border:1.5px solid var(--hs-line);border-radius:8px;background:var(--hs-cream);font-size:12px;font-weight:900;color:var(--hs-navy-900);transition:border-color .2s,background .2s}
 .higer-shop button.hs-cat-guide-btn:hover{border-color:var(--hs-gold-500);background:#fdf3d8}
 .higer-shop button.hs-cat-guide-btn[aria-expanded="true"] .hs-i{transform:rotate(180deg)}
 .higer-shop button.hs-cat-guide-btn .hs-i{transition:transform .2s}
@@ -1276,9 +1334,9 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-mobile-bar{position:sticky;top:var(--hs-sticky-top,var(--wp-admin--admin-bar--height,0px));z-index:38;border-bottom:1px solid var(--hs-line);background:rgba(250,247,239,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:top .15s ease}
 @media(min-width:1024px){.higer-shop .hs-mobile-bar{display:none}}
 .higer-shop .hs-mobile-bar-inner{display:flex;align-items:center;gap:10px;padding-block:10px}
-.higer-shop button.hs-mobile-filter-btn{display:inline-flex;flex:none;align-items:center;gap:8px;padding:9px 14px;border:1.5px solid var(--hs-navy-900);border-radius:9999px;background:var(--hs-navy-900);color:var(--hs-gold-300);font-size:12px;font-weight:900}
+.higer-shop button.hs-mobile-filter-btn{display:inline-flex;flex:none;align-items:center;gap:8px;padding:9px 14px;border:1.5px solid var(--hs-navy-900);border-radius:8px;background:var(--hs-navy-900);color:var(--hs-gold-300);font-size:12px;font-weight:900}
 .higer-shop .hs-mobile-sort{flex:1;min-width:0}
-.higer-shop .hs-mobile-sort select{width:100%;height:40px;padding:0 12px;border:1.5px solid var(--hs-line);border-radius:9999px;background:#fff;font:inherit;font-size:12px;font-weight:800;color:var(--hs-navy-900)}
+.higer-shop .hs-mobile-sort select{width:100%;height:40px;padding:0 12px;border:1.5px solid var(--hs-line);border-radius:8px;background:#fff;font:inherit;font-size:12px;font-weight:800;color:var(--hs-navy-900)}
 
 /* ---------- چیدمان دو ستونه اصلی ---------- */
 .higer-shop .hs-main{padding-block:28px 64px;background-color:var(--hs-paper);background-image:radial-gradient(ellipse 80% 50% at 80% 0%,rgba(217,161,59,.1),transparent),radial-gradient(ellipse 60% 50% at 0% 100%,rgba(16,36,62,.06),transparent)}
@@ -1288,21 +1346,21 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 
 /* ---------- سایدبار فیلترها (دسکتاپ چسبنده + موبایل دراور) ---------- */
 .higer-shop .hs-backdrop{position:fixed;inset:0;z-index:9990;background:rgba(7,15,29,.62);backdrop-filter:blur(3px)}
-.higer-shop .hs-sidebar{border:1px solid var(--hs-line);border-radius:24px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.08)}
+.higer-shop .hs-sidebar{border:1px solid var(--hs-line);border-radius:13px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.08)}
 @media(min-width:1024px){
   .higer-shop .hs-sidebar{position:sticky;top:calc(var(--hs-sticky-top,var(--wp-admin--admin-bar--height,0px)) + 16px);max-height:calc(100vh - var(--hs-sticky-top,0px) - 32px);display:flex;flex-direction:column;overflow:hidden}
   .higer-shop .hs-sidebar-body{overflow-y:auto;scrollbar-width:thin}
   .higer-shop .hs-drawer-close,.higer-shop .hs-sidebar-foot{display:none!important}
 }
 @media(max-width:1023px){
-  .higer-shop .hs-sidebar{position:fixed;top:var(--hs-drawer-top,var(--hs-sticky-top,var(--wp-admin--admin-bar--height,0px)));right:0;bottom:0;z-index:9995;display:flex;flex-direction:column;overflow:hidden;width:min(90vw,380px);border-radius:24px 0 0 24px;box-shadow:-20px 0 50px rgba(7,15,29,.45);transform:translateX(105%);visibility:hidden;transition:transform .28s cubic-bezier(.22,1,.36,1),visibility .28s,top .15s ease}
+  .higer-shop .hs-sidebar{position:fixed;top:var(--hs-drawer-top,var(--hs-sticky-top,var(--wp-admin--admin-bar--height,0px)));right:0;bottom:0;z-index:9995;display:flex;flex-direction:column;overflow:hidden;width:min(90vw,380px);border-radius:13px 0 0 13px;box-shadow:-20px 0 50px rgba(7,15,29,.45);transform:translateX(105%);visibility:hidden;transition:transform .28s cubic-bezier(.22,1,.36,1),visibility .28s,top .15s ease}
   .higer-shop .hs-sidebar.is-open{transform:none;visibility:visible}
   .higer-shop .hs-sidebar-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 }
 .higer-shop .hs-sidebar-head{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-bottom:1px solid var(--hs-line);background:var(--hs-cream);position:sticky;top:0;z-index:6}
 .higer-shop .hs-sidebar-title{display:flex;align-items:center;gap:8px;color:var(--hs-navy-900)}
-.higer-shop .hs-sidebar-title h2{flex:1;font-size:15px;font-weight:900}
-.higer-shop button.hs-reset-link{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:var(--hs-bad)}
+.higer-shop .hs-sidebar-title h2{flex:1;font-size:17px;font-weight:900}
+.higer-shop button.hs-reset-link{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;color:var(--hs-bad)}
 .higer-shop button.hs-reset-link:hover{text-decoration:underline}
 .higer-shop button.hs-drawer-close{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--hs-line);color:var(--hs-navy-900)}
 .higer-shop .hs-sidebar-foot{padding:12px 16px;border-top:1px solid var(--hs-line);background:var(--hs-cream)}
@@ -1312,24 +1370,24 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-fgroup{border-bottom:1px solid var(--hs-line)}
 .higer-shop .hs-fgroup:last-of-type{border-bottom:0}
 .higer-shop .hs-fgroup-plain{padding:16px 18px}
-.higer-shop .hs-fgroup{border-bottom:0;margin:10px 12px;border:1px solid var(--hs-line);border-radius:16px;background:#fffdf6;overflow:hidden}
+.higer-shop .hs-fgroup{border-bottom:0;margin:10px 12px;border:1px solid var(--hs-line);border-radius:9px;background:#fffdf6;overflow:hidden}
 .higer-shop .hs-fgroup:first-of-type{margin-top:12px}
 .higer-shop .hs-fgroup>summary{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;font-size:13px;font-weight:900;color:var(--hs-navy-900);list-style:none;cursor:pointer;user-select:none;background:linear-gradient(270deg,rgba(217,161,59,.14),rgba(255,253,246,.4));border-right:3px solid var(--hs-gold-500);transition:background .2s}
 .higer-shop .hs-fgroup>summary::-webkit-details-marker{display:none}
 .higer-shop .hs-fgroup[open]>summary{background:linear-gradient(270deg,rgba(217,161,59,.2),rgba(255,253,246,.6));border-right-color:var(--hs-gold-600)}
 .higer-shop .hs-fgroup>summary:hover{background:linear-gradient(270deg,rgba(217,161,59,.24),rgba(255,253,246,.8))}
 .higer-shop .hs-fgroup>summary>span{display:inline-flex;align-items:center;gap:7px}
-.higer-shop .hs-fgroup>summary>span .hs-i{color:var(--hs-navy-900);background:var(--hs-gold-500);border-radius:8px;padding:3px}
+.higer-shop .hs-fgroup>summary>span .hs-i{color:var(--hs-navy-900);background:var(--hs-gold-500);border-radius:4px;padding:3px}
 .higer-shop .hs-fgroup>summary>.hs-i{color:var(--hs-navy-600);transition:transform .2s}
 .higer-shop .hs-fgroup[open]>summary>.hs-i{transform:rotate(180deg)}
-.higer-shop .hs-fhint{font-size:10px;font-weight:700;color:var(--hs-gold-600)}
+.higer-shop .hs-fhint{font-size:12px;font-weight:700;color:var(--hs-gold-600)}
 .higer-shop .hs-fbody{padding:0 18px 16px}
 
 /* جستجو و سوییچ‌ها */
-.higer-shop .hs-search{display:flex;align-items:center;gap:8px;padding:0 12px;border:1.5px solid var(--hs-line);border-radius:14px;background:var(--hs-cream);transition:border-color .2s,background .2s}
+.higer-shop .hs-search{display:flex;align-items:center;gap:8px;padding:0 12px;border:1.5px solid var(--hs-line);border-radius:8px;background:var(--hs-cream);transition:border-color .2s,background .2s}
 .higer-shop .hs-search:focus-within{border-color:var(--hs-gold-500);background:#fff}
 .higer-shop .hs-search>.hs-i{color:var(--hs-navy-600)}
-.higer-shop .hs-search input[type="search"]{flex:1;min-width:0;height:40px;border:0;background:transparent;font:inherit;font-size:12px;font-weight:700;color:var(--hs-navy-900);outline:none}
+.higer-shop .hs-search input[type="search"]{flex:1;min-width:0;height:40px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--hs-navy-900);outline:none}
 .higer-shop .hs-search input[type="search"]::-webkit-search-cancel-button{display:none}
 .higer-shop button.hs-search-clear{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(16,36,62,.08);color:var(--hs-navy-800)}
 .higer-shop .hs-toggles{display:grid;gap:10px;margin-top:14px}
@@ -1343,16 +1401,16 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 
 /* گرید انتخاب سایز در فیلتر */
 .higer-shop .hs-size-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.higer-shop button.hs-size-chip{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding:6px 4px;border:1.5px solid var(--hs-line);border-radius:12px;background:#fffdf6;text-align:center;transition:border-color .2s,background .2s,transform .15s}
+.higer-shop button.hs-size-chip{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding:6px 4px;border:1.5px solid var(--hs-line);border-radius:7px;background:#fffdf6;text-align:center;transition:border-color .2s,background .2s,transform .15s}
 .higer-shop button.hs-size-chip:hover{border-color:rgba(217,161,59,.7);transform:translateY(-1px)}
 .higer-shop button.hs-size-chip[aria-pressed="true"]{border-color:var(--hs-gold-500);background:linear-gradient(160deg,#fffdf3,#fdf3d8);box-shadow:0 8px 18px rgba(217,161,59,.24),inset 0 0 0 1px rgba(217,161,59,.4)}
 .higer-shop button.hs-size-chip.is-zero:not([aria-pressed="true"]){opacity:.38}
 .higer-shop .hs-size-chip b{font-size:12px;font-weight:900;line-height:1.4;color:var(--hs-navy-900)}
-.higer-shop .hs-size-chip small{font-size:9px;font-weight:700;color:var(--hs-navy-600)}
-.higer-shop .hs-size-chip em{font-size:9px;font-style:normal;font-weight:800;color:var(--hs-gold-600)}
+.higer-shop .hs-size-chip small{font-size:12px;font-weight:700;color:var(--hs-navy-600)}
+.higer-shop .hs-size-chip em{font-size:12px;font-style:normal;font-weight:800;color:var(--hs-gold-600)}
 
 /* اسلایدر دوطرفه قیمت */
-.higer-shop .hs-price-readout{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--hs-line);border-radius:12px;background:var(--hs-cream);font-size:11px;font-weight:700;color:var(--hs-navy-700)}
+.higer-shop .hs-price-readout{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--hs-line);border-radius:7px;background:var(--hs-cream);font-size:13px;font-weight:700;color:var(--hs-navy-700)}
 .higer-shop .hs-price-readout b{font-weight:900;color:var(--hs-navy-900)}
 .higer-shop .hs-range-dual{position:relative;height:30px;margin-top:12px;direction:rtl}
 .higer-shop .hs-range-track{position:absolute;top:50%;left:0;right:0;height:6px;transform:translateY(-50%);border-radius:9999px;background:var(--hs-line);overflow:hidden}
@@ -1360,61 +1418,61 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-range-dual input[type="range"]{position:absolute;top:0;left:0;width:100%;height:30px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
 .higer-shop .hs-range-dual input[type="range"]::-webkit-slider-thumb{width:20px;height:20px;border:2.5px solid var(--hs-navy-900);border-radius:50%;background:var(--hs-gold-400);box-shadow:0 3px 8px rgba(16,36,62,.3);pointer-events:auto;cursor:pointer;-webkit-appearance:none;appearance:none}
 .higer-shop .hs-range-dual input[type="range"]::-moz-range-thumb{width:18px;height:18px;border:2.5px solid var(--hs-navy-900);border-radius:50%;background:var(--hs-gold-400);box-shadow:0 3px 8px rgba(16,36,62,.3);pointer-events:auto;cursor:pointer}
-.higer-shop button.hs-price-reset{display:none;align-items:center;gap:5px;margin-top:10px;padding:6px 11px;border:1px solid var(--hs-line);border-radius:10px;background:#fff;font-size:10px;font-weight:800;color:var(--hs-navy-700)}
+.higer-shop button.hs-price-reset{display:none;align-items:center;gap:5px;margin-top:10px;padding:6px 11px;border:1px solid var(--hs-line);border-radius:6px;background:#fff;font-size:12px;font-weight:800;color:var(--hs-navy-700)}
 .higer-shop button.hs-price-reset:hover{border-color:var(--hs-gold-500);color:var(--hs-navy-900)}
 .higer-shop button.hs-price-reset.is-visible{display:inline-flex}
 .higer-shop .hs-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
-.higer-shop button.hs-preset{padding:6px 8px;border:1px solid var(--hs-line);border-radius:10px;background:#fffdf6;font-size:10px;font-weight:800;color:var(--hs-navy-700);text-align:center;transition:border-color .2s,background .2s}
+.higer-shop button.hs-preset{padding:6px 8px;border:1px solid var(--hs-line);border-radius:6px;background:#fffdf6;font-size:12px;font-weight:800;color:var(--hs-navy-700);text-align:center;transition:border-color .2s,background .2s}
 .higer-shop button.hs-preset:hover{border-color:var(--hs-gold-500);color:var(--hs-navy-900)}
 .higer-shop button.hs-preset.is-on{border-color:var(--hs-gold-500);background:#fdf3d8;color:var(--hs-navy-900)}
 
 /* درخت دسته‌بندی و چک‌لیست ویژگی‌ها */
 .higer-shop .hs-cat-tree,.higer-shop .hs-check-list{display:grid;gap:4px}
 .higer-shop .hs-cat-tree li{padding-right:calc(var(--depth,0) * 14px)}
-.higer-shop button.hs-cat-row,.higer-shop button.hs-check-row{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border:1px solid transparent;border-radius:12px;font-size:12px;font-weight:800;color:var(--hs-navy-800);transition:background .15s,border-color .15s}
+.higer-shop button.hs-cat-row,.higer-shop button.hs-check-row{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border:1px solid transparent;border-radius:7px;font-size:12px;font-weight:800;color:var(--hs-navy-800);transition:background .15s,border-color .15s}
 .higer-shop button.hs-cat-row:hover,.higer-shop button.hs-check-row:hover{background:var(--hs-cream)}
 .higer-shop button.hs-cat-row[aria-pressed="true"],.higer-shop button.hs-check-row[aria-pressed="true"]{border-color:rgba(217,161,59,.55);background:linear-gradient(160deg,#fffdf3,#fdf3d8);color:var(--hs-navy-900)}
 .higer-shop button.hs-cat-row.is-zero:not([aria-pressed="true"]),.higer-shop button.hs-check-row.is-zero:not([aria-pressed="true"]),.higer-shop button.hs-fpill.is-zero:not([aria-pressed="true"]){opacity:.38}
 .higer-shop .hs-radio{display:grid;flex:none;place-items:center;width:16px;height:16px;border:1.5px solid #bfb8a5;border-radius:50%;background:#fff}
 .higer-shop button.hs-cat-row[aria-pressed="true"] .hs-radio{border-color:var(--hs-navy-900);background:var(--hs-navy-900);box-shadow:inset 0 0 0 3px var(--hs-gold-400)}
-.higer-shop .hs-box{display:grid;flex:none;place-items:center;width:18px;height:18px;border:1.5px solid #bfb8a5;border-radius:6px;background:#fff;color:transparent;transition:background .15s,border-color .15s,color .15s}
+.higer-shop .hs-box{display:grid;flex:none;place-items:center;width:18px;height:18px;border:1.5px solid #bfb8a5;border-radius:3px;background:#fff;color:transparent;transition:background .15s,border-color .15s,color .15s}
 .higer-shop button.hs-check-row[aria-pressed="true"] .hs-box{border-color:var(--hs-navy-900);background:var(--hs-navy-900);color:var(--hs-gold-300)}
 .higer-shop .hs-cat-name,.higer-shop .hs-check-label{display:flex;flex:1;align-items:center;justify-content:space-between;gap:6px;min-width:0}
-.higer-shop .hs-fcount{flex:none;font-size:11px;font-style:normal;font-weight:800;color:var(--hs-navy-600)}
+.higer-shop .hs-fcount{flex:none;font-size:13px;font-style:normal;font-weight:800;color:var(--hs-navy-600)}
 .higer-shop .hs-pill-list{display:flex;flex-wrap:wrap;gap:6px}
-.higer-shop button.hs-fpill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border:1.5px solid var(--hs-line);border-radius:9999px;background:#fffdf6;font-size:12px;font-weight:800;color:var(--hs-navy-800);transition:border-color .2s,background .2s}
+.higer-shop button.hs-fpill{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border:1.5px solid var(--hs-line);border-radius:8px;background:#fffdf6;font-size:12px;font-weight:800;color:var(--hs-navy-800);transition:border-color .2s,background .2s}
 .higer-shop button.hs-fpill:hover{border-color:rgba(217,161,59,.7)}
 .higer-shop button.hs-fpill[aria-pressed="true"]{border-color:var(--hs-gold-500);background:#fdf3d8;color:var(--hs-navy-900)}
-.higer-shop .hs-fpill em{font-size:10px;font-style:normal;font-weight:800;color:var(--hs-gold-600)}
+.higer-shop .hs-fpill em{font-size:12px;font-style:normal;font-weight:800;color:var(--hs-gold-600)}
 .higer-shop .hs-mini-meter{display:inline-flex;gap:3px;vertical-align:middle}
 .higer-shop .hs-mini-meter i{width:11px;height:4px;border-radius:9999px;background:var(--hs-line)}
 .higer-shop .hs-mini-meter i.is-on{background:var(--hs-gold-500)}
 
 /* کارت تشک‌سنج در سایدبار و هیرو */
-.higer-shop a.hs-finder-cta{display:flex;align-items:center;gap:10px;margin:12px;padding:12px;border:1.5px solid rgba(217,161,59,.55);border-radius:18px;background:radial-gradient(240px 100px at 90% 0%,rgba(217,161,59,.22),transparent 70%),linear-gradient(155deg,#0b1a30 0%,#10243e 55%,#183250 100%);color:var(--hs-cream);box-shadow:0 12px 26px rgba(16,36,62,.18);transition:transform .2s,border-color .2s}
+.higer-shop a.hs-finder-cta{display:flex;align-items:center;gap:10px;margin:12px;padding:12px;border:1.5px solid rgba(217,161,59,.55);border-radius:10px;background:radial-gradient(240px 100px at 90% 0%,rgba(217,161,59,.22),transparent 70%),linear-gradient(155deg,#0b1a30 0%,#10243e 55%,#183250 100%);color:var(--hs-cream);box-shadow:0 12px 26px rgba(16,36,62,.18);transition:transform .2s,border-color .2s}
 .higer-shop a.hs-finder-cta:hover{transform:translateY(-2px);border-color:var(--hs-gold-400);color:var(--hs-cream)}
-.higer-shop .hs-finder-ico{position:relative;display:grid;flex:none;place-items:center;width:40px;height:40px;border-radius:12px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 65%,#c8892a 100%);color:var(--hs-navy-900)}
+.higer-shop .hs-finder-ico{position:relative;display:grid;flex:none;place-items:center;width:40px;height:40px;border-radius:7px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 65%,#c8892a 100%);color:var(--hs-navy-900)}
 .higer-shop .hs-finder-copy{flex:1;min-width:0}
 .higer-shop .hs-finder-copy b{display:block;font-size:12px;font-weight:900;color:var(--hs-gold-300)}
-.higer-shop .hs-finder-copy small{display:block;margin-top:2px;font-size:10px;font-weight:700;line-height:1.6;color:rgba(250,247,239,.82)}
-.higer-shop .hs-finder-go{display:inline-flex;flex:none;align-items:center;gap:2px;font-size:11px;font-weight:900;color:var(--hs-gold-300)}
+.higer-shop .hs-finder-copy small{display:block;margin-top:2px;font-size:12px;font-weight:700;line-height:1.6;color:rgba(250,247,239,.82)}
+.higer-shop .hs-finder-go{display:inline-flex;flex:none;align-items:center;gap:2px;font-size:13px;font-weight:900;color:var(--hs-gold-300)}
 
 /* ---------- نوار ابزار بالا و چیپ‌های فیلتر فعال ---------- */
 .higer-shop .hs-content{min-width:0}
-.higer-shop .hs-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:12px 16px;border:1px solid var(--hs-line);border-radius:18px;background:#fff;box-shadow:0 8px 22px rgba(16,36,62,.05)}
+.higer-shop .hs-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:12px 16px;border:1px solid var(--hs-line);border-radius:10px;background:#fff;box-shadow:0 8px 22px rgba(16,36,62,.05)}
 .higer-shop .hs-result-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--hs-navy-700)}
 .higer-shop .hs-result-meta b{font-weight:900;color:var(--hs-navy-900)}
-.higer-shop .hs-size-banner{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:9999px;background:#fdf3d8;border:1px solid rgba(217,161,59,.5);font-size:11px;font-weight:900;color:var(--hs-navy-900)}
+.higer-shop .hs-size-banner{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:8px;background:#fdf3d8;border:1px solid rgba(217,161,59,.5);font-size:13px;font-weight:900;color:var(--hs-navy-900)}
 .higer-shop .hs-toolbar-end{display:none;align-items:center;gap:10px}
 @media(min-width:1024px){.higer-shop .hs-toolbar-end{display:flex}}
-.higer-shop .hs-sort-box{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--hs-navy-700)}
-.higer-shop .hs-sort-box select{height:38px;padding:0 12px;border:1.5px solid var(--hs-line);border-radius:9999px;background:var(--hs-cream);font:inherit;font-size:12px;font-weight:800;color:var(--hs-navy-900)}
-.higer-shop .hs-view-switch{display:inline-flex;padding:3px;border:1px solid var(--hs-line);border-radius:12px;background:var(--hs-cream)}
-.higer-shop .hs-view-switch button{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:var(--hs-navy-600)}
+.higer-shop .hs-sort-box{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--hs-navy-700)}
+.higer-shop .hs-sort-box select{height:38px;padding:0 12px;border:1.5px solid var(--hs-line);border-radius:8px;background:var(--hs-cream);font:inherit;font-size:12px;font-weight:800;color:var(--hs-navy-900)}
+.higer-shop .hs-view-switch{display:inline-flex;padding:3px;border:1px solid var(--hs-line);border-radius:7px;background:var(--hs-cream)}
+.higer-shop .hs-view-switch button{display:grid;place-items:center;width:32px;height:32px;border-radius:5px;color:var(--hs-navy-600)}
 .higer-shop .hs-view-switch button[aria-pressed="true"]{background:var(--hs-navy-900);color:var(--hs-gold-300)}
 
 /* نوار فیلترهای فعال بالای محصولات — چسبنده فقط در تبلت و دسکتاپ (≥۷۶۸px) */
-.higer-shop .hs-active-bar{position:relative;z-index:35;margin-bottom:16px;padding:10px 12px;border:1px dashed rgba(217,161,59,.6);border-radius:16px;background:rgba(255,253,246,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 26px rgba(16,36,62,.08)}
+.higer-shop .hs-active-bar{position:relative;z-index:35;margin-bottom:16px;padding:10px 12px;border:1px dashed rgba(217,161,59,.6);border-radius:9px;background:rgba(255,253,246,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 26px rgba(16,36,62,.08)}
 @media(min-width:768px){
   .higer-shop .hs-active-bar{position:sticky;top:calc(var(--hs-sticky-top,var(--wp-admin--admin-bar--height,0px)) + var(--hs-mbar-h,61px) + 10px);transition:top .15s ease}
 }
@@ -1436,11 +1494,11 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 }
 .higer-shop .hs-active-bar-inner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .higer-shop .hs-active-chips{display:flex;flex-wrap:wrap;gap:6px}
-.higer-shop button.hs-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid rgba(217,161,59,.55);border-radius:9999px;background:#fdf3d8;font-size:11px;font-weight:800;color:var(--hs-navy-900);transition:background .15s}
+.higer-shop button.hs-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid rgba(217,161,59,.55);border-radius:8px;background:#fdf3d8;font-size:14px;font-weight:800;color:var(--hs-navy-900);transition:background .15s}
 .higer-shop button.hs-chip:hover{background:var(--hs-gold-400)}
-.higer-shop button.hs-clear-all{flex:none;font-size:11px;font-weight:900;color:var(--hs-bad)}
+.higer-shop button.hs-clear-all{flex:none;font-size:13px;font-weight:900;color:var(--hs-bad)}
 .higer-shop button.hs-clear-all:hover{text-decoration:underline}
-.higer-shop button.hs-reset-link{display:none;align-items:center;gap:5px;margin-top:10px;padding:7px 12px;border-radius:12px;background:#fff;border:1px solid #fca5a5;font-size:11px;font-weight:800;color:var(--hs-bad)}
+.higer-shop button.hs-reset-link{display:none;align-items:center;gap:5px;margin-top:10px;padding:7px 12px;border-radius:7px;background:#fff;border:1px solid #fca5a5;font-size:13px;font-weight:800;color:var(--hs-bad)}
 .higer-shop button.hs-reset-link:hover{background:#fef2f2}
 .higer-shop button.hs-reset-link.is-visible{display:inline-flex}
 
@@ -1448,7 +1506,7 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 @media(min-width:560px){.higer-shop .hs-grid[data-view="grid"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1180px){.higer-shop .hs-grid[data-view="grid"]{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}}
-.higer-shop .hs-card{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--hs-line);border-radius:22px;background:#fff;box-shadow:0 12px 30px rgba(16,36,62,.06);transition:transform .25s,box-shadow .25s,border-color .25s}
+.higer-shop .hs-card{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--hs-line);border-radius:12px;background:#fff;box-shadow:0 12px 30px rgba(16,36,62,.06);transition:transform .25s,box-shadow .25s,border-color .25s}
 .higer-shop .hs-card:hover{transform:translateY(-4px);border-color:rgba(217,161,59,.6);box-shadow:0 22px 46px rgba(16,36,62,.14)}
 .higer-shop .hs-card.is-out{opacity:.78}
 .higer-shop .hs-card-media{position:relative;aspect-ratio:4/3;overflow:hidden;background:radial-gradient(400px 200px at 85% 0%,rgba(217,161,59,.18),transparent 65%),linear-gradient(160deg,#0b1a30 0%,#10243e 55%,#16304f 100%)}
@@ -1458,12 +1516,12 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-card-svg-wrap{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:24px}
 .higer-shop .hs-card-svg-wrap .hs-core-svg{width:100%;max-width:240px;height:auto}
 .higer-shop .hs-card-badges{position:absolute;top:12px;right:12px;z-index:2;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 96px)}
-.higer-shop .hs-pill-cat,.higer-shop .hs-pill-war,.higer-shop .hs-pill-out,.higer-shop .hs-pill-sale{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:9999px;font-size:10px;font-weight:800;backdrop-filter:blur(8px)}
+.higer-shop .hs-pill-cat,.higer-shop .hs-pill-war,.higer-shop .hs-pill-out,.higer-shop .hs-pill-sale{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800;backdrop-filter:blur(8px)}
 .higer-shop .hs-pill-cat{background:rgba(7,15,29,.72);border:1px solid rgba(243,217,139,.35);color:var(--hs-gold-300)}
 .higer-shop .hs-pill-war{background:rgba(255,253,246,.92);color:var(--hs-navy-900)}
 .higer-shop .hs-pill-out{background:#fee2e2;color:var(--hs-bad)}
 .higer-shop .hs-pill-sale{background:var(--hs-gold-500);color:var(--hs-navy-900)}
-.higer-shop button.hs-card-cmp-ico{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;padding:5px 10px;border:1px solid rgba(255,255,255,.32);border-radius:9999px;background:rgba(7,15,29,.66);color:#fff;font-size:10px;font-weight:800;backdrop-filter:blur(8px);transition:background .2s,color .2s,border-color .2s}
+.higer-shop button.hs-card-cmp-ico{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;padding:5px 10px;border:1px solid rgba(255,255,255,.32);border-radius:8px;background:rgba(7,15,29,.66);color:#fff;font-size:12px;font-weight:800;backdrop-filter:blur(8px);transition:background .2s,color .2s,border-color .2s}
 .higer-shop button.hs-card-cmp-ico:hover{border-color:var(--hs-gold-400);color:var(--hs-gold-300)}
 .higer-shop button.hs-card-cmp-ico[aria-pressed="true"]{border-color:var(--hs-gold-500);background:var(--hs-gold-500);color:var(--hs-navy-900)}
 .higer-shop [data-hs-cmp] :is(.hs-cmp-off,.hs-cmp-on){display:inline-flex;align-items:center;gap:4px}
@@ -1473,28 +1531,28 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 
 .higer-shop .hs-card-body{display:flex;flex:1;flex-direction:column;gap:12px;padding:16px}
 .higer-shop .hs-card-head{display:flex;flex-direction:column;gap:4px;padding-bottom:12px;border-bottom:1px solid var(--hs-line)}
-.higer-shop .hs-card-head h2.hs-card-title{margin:0;padding:0;font-size:19px;font-weight:900;line-height:1.45;letter-spacing:-.15px;color:var(--hs-navy-900)}
+.higer-shop .hs-card-head h2.hs-card-title{margin:0;padding:0;font-size:21px;font-weight:900;line-height:1.45;letter-spacing:-.15px;color:var(--hs-navy-900)}
 .higer-shop .hs-card-title a{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:inherit;text-decoration:underline;text-decoration-color:transparent;text-decoration-thickness:2px;text-underline-offset:5px;transition:color .2s,text-decoration-color .2s}
 .higer-shop .hs-card-title a:hover,.higer-shop .hs-card-title a:focus-visible{color:var(--hs-navy-700);text-decoration-color:var(--hs-gold-500)}
-@media(min-width:1024px){.higer-shop .hs-card-head h2.hs-card-title{font-size:21px}}
-.higer-shop .hs-card-head p.hs-card-sub{margin:0;padding:0;font-size:12px;font-weight:600;line-height:1.65;color:#6b7686;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+@media(min-width:1024px){.higer-shop .hs-card-head h2.hs-card-title{font-size:23px}}
+.higer-shop .hs-card-head p.hs-card-sub{margin:0;padding:0;font-size:13.5px;font-weight:600;line-height:1.65;color:#6b7686;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
 .higer-shop .hs-card-specs{display:flex;flex-wrap:wrap;gap:5px}
-.higer-shop .hs-card-specs li{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:9px;background:var(--hs-paper);font-size:10px;font-weight:800;line-height:1.6;color:var(--hs-navy-800)}
+.higer-shop .hs-card-specs li{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:5px;background:var(--hs-paper);font-size:13px;font-weight:800;line-height:1.6;color:var(--hs-navy-800)}
 .higer-shop .hs-card-specs li .hs-i{color:var(--hs-gold-600)}
 .higer-shop .hs-card-specs li.is-accent{background:#fdf3d8;border:1px solid rgba(217,161,59,.35)}
 .higer-shop .hs-card-specs .hs-mini-meter i{width:8px;height:4px}
 
-.higer-shop .hs-card-price-box{margin-top:auto;padding:10px 12px;border:1px solid var(--hs-line);border-radius:14px;background:var(--hs-cream)}
-.higer-shop .hs-card-price-box small{display:block;font-size:10px;font-weight:800;color:var(--hs-navy-600)}
+.higer-shop .hs-card-price-box{margin-top:auto;padding:10px 12px;border:1px solid var(--hs-line);border-radius:8px;background:var(--hs-cream)}
+.higer-shop .hs-card-price-box small{display:block;font-size:13px;font-weight:800;color:var(--hs-navy-600)}
 .higer-shop .hs-card-price-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-top:1px}
-.higer-shop .hs-card-price-row strong{font-size:15px;font-weight:900;color:var(--hs-navy-900)}
-.higer-shop .hs-card-price-row del{font-size:11px;color:#8a94a3}
+.higer-shop .hs-card-price-row strong{font-size:18px;font-weight:900;color:var(--hs-navy-900)}
+.higer-shop .hs-card-price-row del{font-size:14px;color:#8a94a3}
 
 .higer-shop .hs-card-actions{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
 .higer-shop .hs-card-actions>:only-child{grid-column:1/-1}
-.higer-shop a.hs-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:10px 12px;border-radius:12px;background:var(--hs-navy-900);color:var(--hs-gold-300);font-size:12px;font-weight:900;white-space:nowrap;transition:background .2s,color .2s}
+.higer-shop a.hs-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:10px 12px;border-radius:7px;background:var(--hs-navy-900);color:var(--hs-gold-300);font-size:14px;font-weight:900;white-space:nowrap;transition:background .2s,color .2s}
 .higer-shop a.hs-btn-primary:hover{background:var(--hs-gold-500);color:var(--hs-navy-900)}
-.higer-shop :is(a,button).hs-btn-sec{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:10px 10px;border:1px solid var(--hs-line);border-radius:12px;background:#fff;color:var(--hs-navy-800);font-size:11px;font-weight:800;white-space:nowrap;transition:border-color .2s,background .2s}
+.higer-shop :is(a,button).hs-btn-sec{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:10px 10px;border:1px solid var(--hs-line);border-radius:7px;background:#fff;color:var(--hs-navy-800);font-size:14px;font-weight:800;white-space:nowrap;transition:border-color .2s,background .2s}
 .higer-shop :is(a,button).hs-btn-sec:hover{border-color:var(--hs-gold-500);background:var(--hs-cream);color:var(--hs-navy-900)}
 
 /* حالت نمایش فهرستی در دسکتاپ */
@@ -1506,8 +1564,8 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 }
 
 /* حالت بدون نتیجه */
-.higer-shop .hs-empty{padding:48px 24px;border:1px solid var(--hs-line);border-radius:24px;background:#fff;text-align:center;box-shadow:0 12px 30px rgba(16,36,62,.05)}
-.higer-shop .hs-empty-ico{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 14px;border-radius:20px;background:var(--hs-paper);color:var(--hs-gold-600)}
+.higer-shop .hs-empty{padding:48px 24px;border:1px solid var(--hs-line);border-radius:13px;background:#fff;text-align:center;box-shadow:0 12px 30px rgba(16,36,62,.05)}
+.higer-shop .hs-empty-ico{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 14px;border-radius:11px;background:var(--hs-paper);color:var(--hs-gold-600)}
 .higer-shop .hs-empty h3{font-size:18px;color:var(--hs-navy-900)}
 .higer-shop .hs-empty p{max-width:440px;margin:8px auto 0;font-size:13px;line-height:2;color:var(--hs-navy-600)}
 .higer-shop .hs-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
@@ -1522,67 +1580,76 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 
 /* ---------- نوار شناور مقایسه ---------- */
 .higer-shop.has-cmp-dock .hs-cta{padding-bottom:124px}
-.higer-shop .hs-cmp-dock{position:fixed;left:16px;bottom:14px;z-index:9985;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;width:fit-content;max-width:calc(100vw - 32px);padding:10px 14px;border:1px solid rgba(217,161,59,.48);border-radius:20px;background:rgba(16,36,62,.96);color:var(--hs-cream);box-shadow:0 20px 50px rgba(7,15,29,.5);backdrop-filter:blur(10px)}
+.higer-shop .hs-cmp-dock{position:fixed;left:16px;bottom:14px;z-index:9985;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;width:fit-content;max-width:calc(100vw - 32px);padding:10px 14px;border:1px solid rgba(217,161,59,.48);border-radius:11px;background:rgba(16,36,62,.96);color:var(--hs-cream);box-shadow:0 20px 50px rgba(7,15,29,.5);backdrop-filter:blur(10px)}
 .higer-shop .hs-cmp-dock-info{display:flex;align-items:center;gap:10px;min-width:0}
-.higer-shop .hs-cmp-dock-ico{display:grid;flex:none;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(217,161,59,.18);color:var(--hs-gold-300)}
+.higer-shop .hs-cmp-dock-ico{display:grid;flex:none;place-items:center;width:38px;height:38px;border-radius:7px;background:rgba(217,161,59,.18);color:var(--hs-gold-300)}
 .higer-shop .hs-cmp-dock-info b{display:block;font-size:12px;font-weight:900;color:var(--hs-gold-300)}
 .higer-shop .hs-cmp-dock-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
-.higer-shop button.hs-dock-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;background:rgba(255,255,255,.12);font-size:11px;font-weight:700;color:#fff}
+.higer-shop button.hs-dock-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.12);font-size:13px;font-weight:700;color:#fff}
 .higer-shop button.hs-dock-pill:hover{background:rgba(185,28,28,.65)}
 .higer-shop .hs-cmp-dock-actions{display:flex;align-items:center;gap:8px;margin-right:auto}
-.higer-shop button.hs-cmp-clear{padding:8px 12px;border:1px solid rgba(255,255,255,.22);border-radius:9999px;font-size:11px;font-weight:800;color:rgba(250,247,239,.85)}
+.higer-shop button.hs-cmp-clear{padding:8px 12px;border:1px solid rgba(255,255,255,.22);border-radius:8px;font-size:13px;font-weight:800;color:rgba(250,247,239,.85)}
 .higer-shop button.hs-cmp-clear:hover{border-color:#fca5a5;color:#fecaca}
 
 /* ---------- مودال‌های مشاهده سریع سایزها و مقایسه ---------- */
 .higer-shop .hs-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:14px}
 .higer-shop .hs-modal-backdrop{position:absolute;inset:0;background:rgba(7,15,29,.68);backdrop-filter:blur(4px)}
-.higer-shop .hs-modal-card{position:relative;z-index:1;display:flex;flex-direction:column;width:100%;max-height:calc(100vh - 28px);overflow:hidden;border:1px solid var(--hs-line);border-radius:26px;background:#fff;box-shadow:0 30px 80px rgba(7,15,29,.5)}
-.higer-shop .hs-quick-card{max-width:680px;overflow-y:auto;padding:20px}
-@media(min-width:640px){.higer-shop .hs-quick-card{padding:26px}}
-.higer-shop .hs-cmp-card{max-width:1120px}
-.higer-shop .hs-modal-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid var(--hs-line);background:var(--hs-cream)}
-.higer-shop .hs-modal-head h3{margin-top:6px;font-size:18px;color:var(--hs-navy-900)}
-.higer-shop .hs-cmp-modal-tools{display:flex;align-items:center;gap:10px}
-.higer-shop .hs-cmp-size-pick{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--hs-navy-700)}
-.higer-shop .hs-cmp-size-pick select{height:38px;padding:0 12px;border:1.5px solid var(--hs-line);border-radius:9999px;background:#fff;font:inherit;font-size:12px;font-weight:800;color:var(--hs-navy-900)}
-.higer-shop button.hs-modal-close{display:grid;flex:none;place-items:center;width:36px;height:36px;border:1px solid var(--hs-line);border-radius:50%;background:#fff;color:var(--hs-navy-900)}
-.higer-shop button.hs-modal-close:hover{border-color:var(--hs-gold-500)}
-.higer-shop .hs-modal-scroll{overflow:auto}
+/* ---- قواعد مشترک مودال مقایسه ---- */
+.higer-shop .hs-modal-card{position:relative;z-index:1;box-sizing:border-box;display:flex;flex-direction:column;width:min(94vw,960px);max-height:calc(100vh - 28px);overflow:hidden;border:1px solid var(--hs-line);border-radius:12px;background:#fff;box-shadow:0 30px 80px rgba(7,15,29,.5)}
+.higer-shop .hs-modal-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--hs-line);background:var(--hs-cream)}
+.higer-shop .hs-modal-head h3{margin:6px 0 0;font-size:18px;color:var(--hs-navy-900)}
+.higer-shop .hs-modal-scroll{overflow:auto;padding:18px 20px}
+.higer-shop .hs-modal button.hs-modal-close{display:grid;place-items:center;flex:none;width:38px;height:38px;margin:0;padding:0;border:1px solid var(--hs-line);border-radius:50%;background:#fff;color:var(--hs-navy-900);font-size:20px;line-height:1}
+.higer-shop .hs-modal button.hs-modal-close:hover{border-color:var(--hs-gold-500)}
+/* ---- پنجره‌ی کوچک «سایزها و قیمت» ---- */
+.higer-shop .hs-quick-card{position:relative;z-index:1;box-sizing:border-box;width:min(92vw,400px);max-height:min(86vh,600px);margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 12px;border:1px solid var(--hs-line);border-radius:10px;background:#fff;box-shadow:0 24px 60px rgba(7,15,29,.45)}
+@media(min-width:640px){.higer-shop .hs-quick-card{width:min(92vw,420px);padding:18px 18px 14px}}
+.higer-shop .hs-quick-card *{box-sizing:border-box}
+.higer-shop .hs-quick-card::-webkit-scrollbar{width:6px}
+.higer-shop .hs-quick-card::-webkit-scrollbar-thumb{background:var(--hs-line);border-radius:999px}
 
-/* جدول مقایسه داخل مودال */
-.higer-shop .hs-cmp-table{width:100%;border-collapse:collapse;font-size:13px}
-.higer-shop .hs-cmp-table :is(th,td){padding:13px 16px;border-bottom:1px solid var(--hs-line);text-align:right;vertical-align:middle;white-space:nowrap}
-.higer-shop .hs-cmp-table thead th{background:var(--hs-navy-900);color:var(--hs-gold-300);font-size:13px;font-weight:900}
-.higer-shop .hs-cmp-table th[scope="row"]{position:sticky;right:0;z-index:1;background:var(--hs-cream);color:var(--hs-navy-700);font-weight:800;box-shadow:-1px 0 0 var(--hs-line)}
-.higer-shop .hs-cmp-table thead th:first-child{position:sticky;right:0;z-index:2}
-.higer-shop .hs-cmp-col-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.higer-shop .hs-cmp-col-head a{color:#fff;text-decoration:underline;text-underline-offset:3px}
-.higer-shop button.hs-cmp-rm{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff}
-.higer-shop button.hs-cmp-rm:hover{background:var(--hs-bad)}
+/* ردیف عنوان + دکمه‌ی بستن */
+.higer-shop .hs-qv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.higer-shop .hs-qv-top h3{margin:0;min-width:0;flex:1;font-size:17px;font-weight:900;line-height:1.5;color:var(--hs-navy-900)}
+.higer-shop .hs-qv-top .hs-qv-en{display:block;font-size:12.5px;font-weight:700;color:var(--hs-navy-600)}
+.higer-shop .hs-quick-card .hs-modal-close{display:grid;place-items:center;flex:none;width:38px;height:38px;margin:0;padding:0;border:1px solid var(--hs-line);border-radius:50%;background:#fff;color:var(--hs-navy-900);font-size:20px;line-height:1}
 
-/* محتوای مودال مشاهده سریع سایزها */
-.higer-shop .hs-qv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.higer-shop .hs-qv-top h3{font-size:22px;color:var(--hs-navy-900)}
-.higer-shop .hs-qv-sub{margin-top:2px;font-size:13px;font-weight:700;color:var(--hs-navy-600)}
-.higer-shop .hs-qv-price{margin-top:14px;padding:12px 16px;border:1px solid var(--hs-line);border-radius:16px;background:var(--hs-cream)}
-.higer-shop .hs-qv-price small{display:block;font-size:11px;font-weight:800;color:var(--hs-navy-600)}
-.higer-shop .hs-qv-price strong{font-size:20px;font-weight:900;color:var(--hs-navy-900)}
-.higer-shop .hs-qv-sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
-@media(min-width:460px){.higer-shop .hs-qv-sizes{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.higer-shop button.hs-qv-size{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 6px;border:1.5px solid var(--hs-line);border-radius:14px;background:#fffdf6;text-align:center;transition:border-color .2s,background .2s}
+/* دکمه‌های سایز: فقط ابعاد و برچسب کوتاه، تا همه‌ی دکمه‌ها هم‌قد بمانند */
+.higer-shop .hs-qv-sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:0}
+.higer-shop button.hs-qv-size{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;border:1.5px solid var(--hs-line);border-radius:6px;background:#fffdf6;text-align:center;line-height:1.4;cursor:pointer;-webkit-appearance:none;appearance:none}
 .higer-shop button.hs-qv-size:hover{border-color:var(--hs-gold-500)}
 .higer-shop button.hs-qv-size[aria-pressed="true"]{border-color:var(--hs-gold-500);background:linear-gradient(160deg,#fffdf3,#fdf3d8);box-shadow:inset 0 0 0 1px rgba(217,161,59,.45)}
-.higer-shop button.hs-qv-size:disabled{opacity:.42;cursor:not-allowed}
-.higer-shop .hs-qv-size b{font-size:14px;font-weight:900}
-.higer-shop .hs-qv-size small{min-height:15px;font-size:10px;font-weight:700;color:var(--hs-navy-600)}
-.higer-shop .hs-qv-size span{font-size:11px;font-weight:800;color:var(--hs-gold-600)}
-.higer-shop .hs-qv-foot{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--hs-line)}
-.higer-shop .hs-qty{display:flex;align-items:center;overflow:hidden;border:1.5px solid var(--hs-line);border-radius:9999px;background:#fff}
-.higer-shop .hs-qty button{display:grid;place-items:center;width:36px;height:44px;color:var(--hs-navy-900)}
-.higer-shop .hs-qty button:hover{background:var(--hs-paper)}
-.higer-shop .hs-qty input{width:38px;height:44px;border:0;background:transparent;text-align:center;font:inherit;font-size:14px;font-weight:900;color:var(--hs-navy-900);-moz-appearance:textfield;appearance:textfield}
-.higer-shop .hs-qty input::-webkit-inner-spin-button,.higer-shop .hs-qty input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-.higer-shop .hs-qv-foot .hs-btn-gold{flex:1;min-width:170px}
+.higer-shop button.hs-qv-size:disabled{opacity:.45;cursor:not-allowed}
+.higer-shop .hs-qv-size b{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:900;color:var(--hs-navy-900)}
+.higer-shop .hs-qv-size small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700;color:var(--hs-navy-600)}
+
+/* ردیف قیمت انتخاب‌شده */
+.higer-shop .hs-qv-total{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;margin:10px 0 0;padding:9px 12px;border:1px solid var(--hs-line);border-radius:7px;background:var(--hs-cream)}
+.higer-shop .hs-qv-total small{font-size:13px;font-weight:800;color:var(--hs-navy-600)}
+.higer-shop .hs-qv-total strong{font-size:16.5px;font-weight:900;color:var(--hs-navy-900);white-space:nowrap}
+
+/* فهرست انتخاب ویژگی‌های چندمقداری */
+.higer-shop .hs-qv-attrs{display:grid;min-width:0;gap:6px;margin:0 0 8px}
+.higer-shop .hs-qv-attr{display:grid;gap:3px}
+.higer-shop .hs-qv-attr-label{font-size:13px;font-weight:800;color:var(--hs-navy-700)}
+.higer-shop .hs-qv-select{width:100%;height:42px;padding:0 10px;border:1.5px solid var(--hs-line);border-radius:6px;background:#fff;font:inherit;font-size:14.5px;font-weight:700;color:var(--hs-navy-900)}
+
+/* گرید فقط دو کنترل خرید را می‌چیند، نه فیلدهای مخفی، ویژگی‌ها یا clearfix ووکامرس. */
+.higer-shop [data-hs-quick-body] form.hs-qv-foot.cart{display:block;float:none;box-sizing:border-box;width:100%;min-width:0;margin:10px 0 0;padding:0;border:0}
+.higer-shop [data-hs-quick-body] form.hs-qv-foot.cart::before,.higer-shop [data-hs-quick-body] form.hs-qv-foot.cart::after{content:none;display:none}
+.higer-shop [data-hs-quick-body] .hs-qv-purchase{display:grid;width:100%;min-width:0;grid-template-columns:clamp(116px,42%,132px) minmax(0,1fr);grid-template-areas:"quantity buy";align-items:center;gap:8px;direction:rtl}
+/* فضای خود رقم باید محفوظ بماند: padding افقی ورودی عددی در Hello Elementor
+   روی فیلد ۳۴ پیکسلی قبلی فقط ۲ پیکسل برای متن باقی می‌گذاشت. */
+.higer-shop [data-hs-quick-body] .hs-qv-purchase>.hs-qty{grid-area:quantity;display:grid;grid-template-columns:minmax(0,1fr) 50px minmax(0,1fr);align-items:center;justify-self:stretch;width:100%;min-width:0;max-width:100%;margin:0;padding:0;border:1px solid var(--hs-line);border-radius:8px;background:#fff;overflow:hidden}
+.higer-shop [data-hs-quick-body] .hs-qty>button{display:grid;place-items:center;width:100%;height:44px;min-width:0;padding:0;margin:0;border:0;background:transparent;color:var(--hs-navy-900);font-size:18px;line-height:1;cursor:pointer}
+.higer-shop [data-hs-quick-body] .hs-qty>button:not(:disabled):hover{background:var(--hs-paper)}
+.higer-shop [data-hs-quick-body] .hs-qty>button:disabled{opacity:.4;cursor:default}
+.higer-shop [data-hs-quick-body] .hs-qty>input[data-hs-qv-qty-input]{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:44px;margin:0;padding:0!important;border:0;border-radius:0;box-shadow:none;background:#fff;color:#10243e;-webkit-text-fill-color:#10243e;opacity:1;text-indent:0;text-align:center;direction:ltr;font:inherit;font-size:16px;font-weight:800;line-height:normal;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.higer-shop [data-hs-quick-body] .hs-qty>input::-webkit-inner-spin-button,.higer-shop [data-hs-quick-body] .hs-qty>input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.higer-shop [data-hs-quick-body] .hs-qty>:focus-visible{outline:2px solid #946312;outline-offset:-3px}
+.higer-shop [data-hs-quick-body] .hs-qv-purchase>button.hs-btn-gold{grid-area:buy;justify-self:stretch;width:100%;max-width:100%;min-width:0;min-height:46px;height:auto;float:none;margin:0;padding:9px 8px;font-size:15px;line-height:1.45;white-space:normal;text-align:center}
+.higer-shop .hs-qv-foot .hs-qv-more{display:block;margin:8px 0 0;padding:0;text-align:center;font-size:13.5px;font-weight:800;color:var(--hs-navy-700);text-decoration:underline;text-underline-offset:4px}
+.higer-shop .hs-qv-foot .hs-qv-more:hover{color:var(--hs-navy-900)}
 
 @media(prefers-reduced-motion:reduce){.higer-shop *,.higer-shop *::before,.higer-shop *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -1591,10 +1658,6 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 (function () {
   'use strict';
 
-  var FONTS = [
-    'https://cdn.jsdelivr.net/gh/saraf-io/iransans-font@master/font-face.css',
-    'https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css'
-  ];
   var FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
   function toFa(val) {
@@ -1606,14 +1669,18 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
   function faMoney(n) {
     return faNum(n) + ' تومان';
   }
+  /* همان نرمال‌سازی جست‌وجوی هدر: آ/ا، ي/ی، ك/ک، ×/x، اعراب و ارقام فارسی و عربی */
   function normText(s) {
     return String(s == null ? '' : s)
       .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
       .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
-      .replace(/ي/g, 'ی')
+      .replace(/[يى]/g, 'ی')
       .replace(/ك/g, 'ک')
-      .replace(/\u200c/g, ' ')
+      .replace(/[آأإ]/g, 'ا')
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/×/g, 'x')
       .toLowerCase()
+      .replace(/[^0-9a-z\u0600-\u06FF]+/g, ' ')
       .trim();
   }
   function esc(s) {
@@ -1621,17 +1688,6 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function addFonts() {
-    var head = document.head || document.documentElement;
-    FONTS.forEach(function (href) {
-      if (document.querySelector('link[href="' + href + '"]')) return;
-      var link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = href;
-      head.appendChild(link);
-    });
-  }
-
   function mount(root) {
     if (root.getAttribute('data-hs-mounted')) return;
     var source = root.querySelector('script[data-hs-data]');
@@ -2274,72 +2330,181 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
     var quickBody = one('[data-hs-quick-body]');
     var activeQuickProduct = null;
     var activeQuickSize = '';
+    var historyPushed = false;
+    var activeQuickAttrs = {};
+    var quickQuantity = 1;
+
+    function boundedQuantity(value, min, max) {
+      var n = Number.isFinite(value) ? Math.floor(value) : min;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function syncQuickQuantity(field, commit) {
+      var min = Number(field.min) || 1;
+      var max = Number(field.max) || Number.MAX_SAFE_INTEGER;
+      var n = field.valueAsNumber;
+      if (commit) {
+        n = boundedQuantity(n, min, max);
+        field.value = String(n);
+      }
+      // Leave an unfinished manual edit alone until blur/commit.
+      if (Number.isSafeInteger(n) && n >= min && n <= max) quickQuantity = n;
+      var less = field.parentNode.querySelector('[data-hs-qv-qty="-1"]');
+      var more = field.parentNode.querySelector('[data-hs-qv-qty="1"]');
+      if (less) less.disabled = n <= min;
+      if (more) more.disabled = n >= max;
+    }
+
+    if (quickBody) {
+      quickBody.addEventListener('input', function (event) {
+        if (event.target.matches('[data-hs-qv-qty-input]')) syncQuickQuantity(event.target, false);
+      });
+      quickBody.addEventListener('change', function (event) {
+        var field = event.target;
+        if (field.matches('[data-hs-qv-qty-input]')) { syncQuickQuantity(field, true); return; }
+        var key = field && field.getAttribute ? field.getAttribute('data-hs-qv-attr') : '';
+        if (key) activeQuickAttrs[key] = field.value;
+      });
+    }
+
+    /* دکمه‌ی Back گوشی باید مودال را ببندد، نه صفحه را جابه‌جا کند.
+       به این ترتیب یک وضعیت به پشته‌ی تاریخچه اضافه شده و در رویداد popstate بسته می‌شود. */
+    function pushModalHistory() {
+      if (window.history && history.pushState) {
+        history.pushState({ higerShopModal: true }, '');
+        historyPushed = true;
+      }
+    }
 
     function openQuickModal(id) {
       var p = byId[id];
       if (!p || !quickModal || !quickBody) return;
       activeQuickProduct = p;
+      activeQuickAttrs = {};
+      quickQuantity = Number(p.minQty) || 1;
       var sizeKeys = Object.keys(p.sizes || {});
       activeQuickSize = (state.size && p.sizes && p.sizes[state.size]) ? state.size : (sizeKeys[0] || '');
       renderQuickModal();
       quickModal.hidden = false;
+      document.body.classList.add('hs-modal-open');
       document.documentElement.style.overflow = 'hidden';
+      pushModalHistory();
+      var closeBtn = quickBody.querySelector('[data-hs-modal-close]');
+      if (closeBtn) closeBtn.focus();
     }
 
     function renderQuickModal() {
       var p = activeQuickProduct;
       if (!p || !quickBody) return;
       var szObj = activeQuickSize && p.sizes ? p.sizes[activeQuickSize] : null;
-      var canBuy = szObj ? (szObj.inStock && p.purchasable && szObj.vid > 0) : false;
+      var canBuy = szObj ? !!(szObj.inStock && p.purchasable && (!p.variable || szObj.vid > 0)) : false;
+      var minQty = Math.max(1, Number(p.minQty) || 1, Number(szObj && szObj.minQty) || 1);
+      var maxQty = Math.min(Number(p.maxQty) > 0 ? Number(p.maxQty) : Infinity,
+        Number(szObj && szObj.maxQty) > 0 ? Number(szObj.maxQty) : Infinity);
+      quickQuantity = boundedQuantity(quickQuantity, minQty, maxQty);
+      canBuy = canBuy && maxQty >= minQty;
       var priceStr = szObj && szObj.priceText ? szObj.priceText : p.rangeText;
-      var pTitle = szObj ? 'قیمت سایز ' + szObj.label : 'محدوده قیمت';
+      var subLine = p.short && p.short !== p.name ? p.short : '';
 
+      /* دکمه‌ی سایز فقط ابعاد و برچسب کوتاه را نشان می‌دهد؛ قیمت یک‌بار در ردیف پایین می‌آید
+         تا با قیمت‌های بلند (۱۹۴٬۰۰۰٬۰۰۰) دکمه‌ها هم‌قد و مرتب بمانند. */
       var sizeBtns = Object.keys(p.sizes || {}).map(function (sk) {
-        var s = p.sizes[sk];
+        var sz = p.sizes[sk];
         var on = sk === activeQuickSize;
-        return '<button type="button" class="hs-qv-size" data-hs-qv-size="' + esc(sk) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (s.inStock ? '' : ' disabled') + '>' +
-          '<b>' + esc(s.label) + '</b>' +
-          '<small>' + esc(s.sub || '') + '</small>' +
-          '<span>' + esc(s.inStock ? (s.price ? faNum(s.price) : '') : 'ناموجود') + '</span>' +
+        return '<button type="button" class="hs-qv-size" data-hs-qv-size="' + esc(sk) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
+          (sz.inStock ? '' : ' disabled') +
+          ' aria-label="' + esc(sz.label + (sz.sub ? ' — ' + sz.sub : '') + (sz.inStock ? (sz.price ? ' — ' + faNum(sz.price) + ' تومان' : '') : ' — ناموجود')) + '">' +
+          '<b>' + esc(sz.label) + '</b>' +
+          (sz.sub ? '<small>' + esc(sz.sub) + '</small>' : '') +
           '</button>';
       }).join('');
 
       var pageHref = p.url + (activeQuickSize && p.sizeKey ? (p.url.indexOf('?') > -1 ? '&' : '?') + 'attribute_' + encodeURIComponent(p.sizeKey) + '=' + encodeURIComponent(activeQuickSize) : '');
 
+      /* همه‌ی ویژگی‌هایی که ووکامرس برای ساختن ردیف سبد لازم دارد:
+         ۱) مقدارهای ثابتِ همین متغیر ۲) سایز انتخاب‌شده ۳) ویژگی‌های «هر مقدار».
+         ویژگی «هر مقدار» تک‌گزینه‌ای خودکار فرستاده می‌شود؛ چندگزینه‌ای فهرست انتخاب می‌گیرد. */
+      var fields = {};
+      var selects = '';
+      if (szObj && szObj.attrs) {
+        Object.keys(szObj.attrs).forEach(function (key) { fields[key] = szObj.attrs[key]; });
+      }
+      if (p.sizeKey && activeQuickSize) fields[p.sizeKey] = activeQuickSize;
+      ((szObj && szObj.required_attrs) || []).forEach(function (ra) {
+        if (!ra || !ra.key || ra.key === p.sizeKey || !ra.values || !ra.values.length) return;
+        var chosen = activeQuickAttrs[ra.key];
+        if (!ra.values.some(function (v) { return v.slug === chosen; })) chosen = ra.values[0].slug;
+        activeQuickAttrs[ra.key] = chosen;
+        if (ra.values.length === 1) { fields[ra.key] = chosen; return; }
+        delete fields[ra.key];
+        selects += '<label class="hs-qv-attr"><span class="hs-qv-attr-label">' + esc(ra.label) + '</span>' +
+          '<select class="hs-qv-select" name="attribute_' + esc(ra.key) + '" data-hs-qv-attr="' + esc(ra.key) + '">' +
+          ra.values.map(function (v) {
+            return '<option value="' + esc(v.slug) + '"' + (v.slug === chosen ? ' selected' : '') + '>' + esc(v.name) + '</option>';
+          }).join('') + '</select></label>';
+      });
+      var hidden = Object.keys(fields).map(function (key) {
+        return '<input type="hidden" name="attribute_' + esc(key) + '" value="' + esc(fields[key]) + '">';
+      }).join('');
+      if (p.variable && szObj && szObj.vid > 0) {
+        hidden += '<input type="hidden" name="variation_id" value="' + Number(szObj.vid) + '">';
+      }
+
+      var totalLabel = szObj ? 'سایز ' + szObj.label + (szObj.sub ? ' · ' + szObj.sub : '') : 'محدوده قیمت';
+
       quickBody.innerHTML =
         '<div class="hs-qv-top">' +
-          '<div>' +
-            '<span class="hs-kicker">' + esc(p.primaryCat ? p.primaryCat.name : 'مشاهده سریع') + '</span>' +
-            '<h3>' + esc(p.name) + '</h3>' +
-            (p.short ? '<p class="hs-qv-sub">' + esc(p.short) + '</p>' : '') +
-          '</div>' +
+          '<h3>' + esc(p.name) + (subLine ? '<span class="hs-qv-en">' + esc(subLine) + '</span>' : '') + '</h3>' +
           '<button type="button" class="hs-modal-close" data-hs-modal-close aria-label="بستن">×</button>' +
         '</div>' +
-        '<div class="hs-qv-price"><small>' + esc(pTitle) + '</small><strong>' + esc(priceStr) + '</strong></div>' +
         '<div class="hs-qv-sizes" role="group" aria-label="انتخاب سایز">' + sizeBtns + '</div>' +
+        '<div class="hs-qv-total" aria-live="polite"><small>' + esc(totalLabel) + '</small><strong>' + esc(priceStr) + '</strong></div>' +
         '<form class="hs-qv-foot cart" method="post" enctype="multipart/form-data" action="' + esc(p.url) + '">' +
-          '<input type="hidden" name="add-to-cart" value="' + p.id + '">' +
-          '<input type="hidden" name="product_id" value="' + p.id + '">' +
-          '<input type="hidden" name="variation_id" value="' + (szObj ? szObj.vid : '') + '">' +
-          '<input type="hidden" name="attribute_' + esc(p.sizeKey || 'pa_size') + '" value="' + esc(activeQuickSize) + '">' +
-          '<div class="hs-qty">' +
-            '<button type="button" data-hs-qv-qty="1" aria-label="افزایش">+</button>' +
-            '<input type="number" name="quantity" value="' + (p.minQty || 1) + '" min="' + (p.minQty || 1) + '" step="1" aria-label="تعداد" data-hs-qv-qty-input>' +
-            '<button type="button" data-hs-qv-qty="-1" aria-label="کاهش">−</button>' +
+          '<input type="hidden" name="add-to-cart" value="' + Number(p.id) + '">' +
+          '<input type="hidden" name="product_id" value="' + Number(p.id) + '">' +
+          hidden +
+          (selects ? '<div class="hs-qv-attrs">' + selects + '</div>' : '') +
+          '<div class="hs-qv-purchase">' +
+            '<div class="hs-qty" role="group" aria-label="تعداد محصول">' +
+              '<button type="button" data-hs-qv-qty="1" aria-label="افزایش تعداد"' + (quickQuantity >= maxQty ? ' disabled' : '') + '>+</button>' +
+              '<input type="number" name="quantity" dir="ltr" inputmode="numeric" autocomplete="off" required value="' + quickQuantity + '" min="' + minQty + '"' +
+                (Number.isFinite(maxQty) ? ' max="' + maxQty + '"' : '') + ' step="1" aria-label="تعداد" data-hs-qv-qty-input>' +
+              '<button type="button" data-hs-qv-qty="-1" aria-label="کاهش تعداد"' + (quickQuantity <= minQty ? ' disabled' : '') + '>−</button>' +
+            '</div>' +
+            '<button type="submit" class="hs-btn-gold"' + (canBuy ? '' : ' disabled') + '>' + (canBuy ? 'افزودن به سبد خرید' : 'ناموجود') + '</button>' +
           '</div>' +
-          '<button type="submit" class="hs-btn-gold"' + (canBuy ? '' : ' disabled') + '>افزودن به سبد خرید</button>' +
-          '<a class="hs-btn-sec" href="' + esc(pageHref) + '">صفحه کامل محصول</a>' +
+          '<a class="hs-qv-more" href="' + esc(pageHref) + '">جزئیات کامل در صفحه محصول</a>' +
         '</form>';
     }
 
     function closeModals() {
+      var wasOpen = (quickModal && !quickModal.hidden) || (one('[data-hs-cmp-modal]') && !one('[data-hs-cmp-modal]').hidden);
       if (quickModal) quickModal.hidden = true;
       var cmpModal = one('[data-hs-cmp-modal]');
       if (cmpModal) cmpModal.hidden = true;
+      document.body.classList.remove('hs-modal-open');
       if (!sidebar || !sidebar.classList.contains('is-open')) {
         document.documentElement.style.overflow = '';
       }
+      /* اگر دکمه‌ی × زده شد، یک وضعیت تاریخچه‌ای که برای Back گذاشته بودیم را حذف کنیم
+         تا Back بعدی رفتار عادی خود را داشته باشد. */
+      if (wasOpen && historyPushed && window.history && history.back) {
+        historyPushed = false;
+        history.back();
+      }
     }
+
+    /* وقتی کاربر دکمه‌ی Back گوشی را می‌زند، مودال را می‌بندیم. */
+    window.addEventListener('popstate', function () {
+      historyPushed = false;
+      if (quickModal && !quickModal.hidden) quickModal.hidden = true;
+      var cmpModal = one('[data-hs-cmp-modal]');
+      if (cmpModal && !cmpModal.hidden) cmpModal.hidden = true;
+      document.body.classList.remove('hs-modal-open');
+      if (!sidebar || !sidebar.classList.contains('is-open')) {
+        document.documentElement.style.overflow = '';
+      }
+    });
 
     /* ---------- رویدادهای کلیک و تغییر ---------- */
     root.addEventListener('click', function (event) {
@@ -2463,7 +2628,11 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
           cmpSize = state.size || '';
           renderCompareTable();
           cmpModal.hidden = false;
+          document.body.classList.add('hs-modal-open');
           document.documentElement.style.overflow = 'hidden';
+          pushModalHistory();
+          var cmpClose = cmpModal.querySelector('[data-hs-modal-close]');
+          if (cmpClose) cmpClose.focus();
         }
         return;
       }
@@ -2474,13 +2643,16 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
       if (target.hasAttribute('data-hs-qv-size')) {
         activeQuickSize = target.getAttribute('data-hs-qv-size');
         renderQuickModal();
+        var pressedSize = quickBody ? quickBody.querySelector('[data-hs-qv-size][aria-pressed="true"]') : null;
+        if (pressedSize) pressedSize.focus();
         return;
       }
       if (target.hasAttribute('data-hs-qv-qty') && quickBody) {
         var qIn = quickBody.querySelector('[data-hs-qv-qty-input]');
         if (qIn) {
-          var nextQ = Math.max(Number(qIn.min) || 1, (Number(qIn.value) || 1) + Number(target.getAttribute('data-hs-qv-qty')));
-          qIn.value = nextQ;
+          if (target.getAttribute('data-hs-qv-qty') === '1') qIn.stepUp(); else qIn.stepDown();
+          qIn.dispatchEvent(new Event('input', { bubbles: true }));
+          qIn.dispatchEvent(new Event('change', { bubbles: true }));
         }
       }
     });
@@ -2618,7 +2790,6 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
   }
 
   function init() {
-    addFonts();
     Array.prototype.forEach.call(document.querySelectorAll('.higer-shop'), mount);
   }
 
@@ -3591,7 +3762,7 @@ if ( ! function_exists( 'higer_shop_render' ) ) {
 	<!-- ===== مودال مشاهده سریع سایزها و خرید مستقیم ===== -->
 	<div class="hs-modal" data-hs-quick-modal hidden role="dialog" aria-modal="true" aria-label="مشاهده سریع سایزها و قیمت">
 		<div class="hs-modal-backdrop" data-hs-modal-close></div>
-		<div class="hs-modal-card hs-quick-card" data-hs-quick-body></div>
+		<div class="hs-quick-card" data-hs-quick-body></div>
 	</div>
 
 	<!-- ===== مودال جدول مقایسه کامل مدل‌ها ===== -->
@@ -3627,6 +3798,11 @@ if ( ! function_exists( 'higer_shop_render' ) ) {
 
 if ( function_exists( 'add_shortcode' ) && ! shortcode_exists( 'higer_shop' ) ) {
 	add_shortcode( 'higer_shop', 'higer_shop_render' );
+}
+
+/* [higer_category] عیناً به همان قالب می‌رود؛ دیگر نسخه‌ی کپی‌شده‌ای وجود ندارد. */
+if ( function_exists( 'add_shortcode' ) && ! shortcode_exists( 'higer_category' ) ) {
+	add_shortcode( 'higer_category', 'higer_shop_render' );
 }
 
 if ( ! function_exists( 'higer_shop_is_elementor_preview' ) ) {
