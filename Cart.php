@@ -1,4 +1,5 @@
 <?php
+<?php
 /**
  * Higer Cart — صفحه «سبد خرید» تشک هیگر | نسخه بدون بیلد (v1.0)
  * =====================================================================
@@ -691,7 +692,7 @@ if ( ! function_exists( 'higer_cart_ajax_handler' ) ) {
 			wp_send_json( array( 'ok' => false, 'message' => 'ووکامرس فعال نیست.' ) );
 		}
 		if ( ! check_ajax_referer( 'higer_cart', 'nonce', false ) ) {
-			wp_send_json( array( 'ok' => false, 'message' => 'نشست صفحه منقضی شده است. لطفاً صفحه را یک بار تازه (Refresh) کنید.' ) );
+			wp_send_json( array( 'ok' => false, 'message' => 'نشست صفحه منقضی شده است. لطفاً صفحه را یک بار تازه (Refresh) کنید.' ), 403 );
 		}
 		if ( null === WC()->cart && function_exists( 'wc_load_cart' ) ) {
 			wc_load_cart();
@@ -706,6 +707,12 @@ if ( ! function_exists( 'higer_cart_ajax_handler' ) ) {
 		}
 
 		$op      = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
+
+		$allowed_ops = array( 'set_qty', 'remove', 'clear', 'apply_coupon', 'remove_coupon' );
+
+		if ( ! in_array( $op, $allowed_ops, true ) ) {
+			wp_send_json( array( 'ok' => false, 'message' => 'درخواست سبد خرید نامعتبر است.' ), 400 );
+		}
 
 		/* سقف تلاش برای کد تخفیف: بدون این محدودیت، کدها حدس‌زدنی‌اند. */
 		if ( 'apply_coupon' === $op && higer_core_rl_hit( 'cart_coupon|' . higer_core_client_ip(), 10 * MINUTE_IN_SECONDS ) > 8 ) {
