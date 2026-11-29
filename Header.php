@@ -1,4 +1,5 @@
 <?php
+<?php
 /**
  * Higer Header — هدر اختصاصی تشک هیگر | نسخه لوکس بدون بیلد (v2.2)
  * =====================================================================
@@ -204,110 +205,194 @@ if ( ! function_exists( 'higer_core_client_ip' ) ) {
 	}
 }
 
-if ( ! function_exists( 'higer_core_rl_count' ) ) {
-	/**
-	 * تعداد ضربه‌های ثبت‌شده در پنجره‌ی فعلی یک سطل.
-	 *
-	 * @param string $bucket نام سطل (مثلاً login_ip|1.2.3.4).
-	 * @return int
-	 */
-	function higer_core_rl_count( $bucket ) {
-		$data = get_transient( 'higer_rl_' . md5( (string) $bucket ) );
+	if ( ! function_exists( 'higer_core_rl_table' ) ) {
+		/** ساخت یک‌بارهٔ جدول شمارندهٔ نرخ (نه در هر درخواست). */
+		function higer_core_rl_table() {
+			global $wpdb;
 
-		if ( ! is_array( $data ) || ! isset( $data['count'], $data['reset'] ) || (int) $data['reset'] <= time() ) {
-			return 0;
+			$table = $wpdb->prefix . 'higer_rate_limit';
+
+			if ( '1' !== (string) get_option( 'higer_rl_schema', '' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+				dbDelta(
+					"CREATE TABLE {$table} (
+						bucket_hash char(64) NOT NULL,
+						hits int unsigned NOT NULL DEFAULT 0,
+						reset_at bigint unsigned NOT NULL,
+						PRIMARY KEY  (bucket_hash),
+						KEY reset_at (reset_at)
+					) {$wpdb->get_charset_collate()};"
+				);
+				update_option( 'higer_rl_schema', '1', false );
+			}
+
+			return $table;
 		}
-
-		return (int) $data['count'];
 	}
-}
 
-if ( ! function_exists( 'higer_core_rl_hit' ) ) {
-	/**
-	 * یک ضربه در سطل ثبت می‌کند و شمار جدید را برمی‌گرداند (پنجره‌ی ثابت).
-	 *
-	 * @param string $bucket نام سطل.
-	 * @param int    $window طول پنجره به ثانیه.
-	 * @return int
-	 */
-	function higer_core_rl_hit( $bucket, $window ) {
-		$key  = 'higer_rl_' . md5( (string) $bucket );
-		$now  = time();
-		$data = get_transient( $key );
+	if ( ! function_exists( 'higer_core_rl_ready' ) ) {
+		/** اگر ساخت جدول ممکن نشد، به روش قبلی (transient) برمی‌گردیم تا ورود قفل نشود. */
+		function higer_core_rl_ready() {
+			static $ready = null;
+			global $wpdb;
 
-		if ( ! is_array( $data ) || ! isset( $data['count'], $data['reset'] ) || (int) $data['reset'] <= $now ) {
-			$data = array(
-				'count' => 0,
-				'reset' => $now + max( 1, (int) $window ),
+			if ( null !== $ready ) {
+				return $ready;
+			}
+
+			$table = higer_core_rl_table();
+			$ready = ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) );
+
+			return $ready;
+		}
+	}
+
+	if ( ! function_exists( 'higer_core_rl_fallback' ) ) {
+		/** ذخیره‌گاه قدیمی؛ فقط زمانی استفاده می‌شود که جدول قابل ساخت نباشد. */
+		function higer_core_rl_fallback( $bucket, $window = 0, $mode = 'count', $clear = false ) {
+			$key  = 'higer_rl_' . md5( (string) $bucket );
+			$now  = time();
+			$data = get_transient( $key );
+
+			if ( $clear ) {
+				delete_transient( $key );
+				return 0;
+			}
+
+			$valid = is_array( $data ) && isset( $data['count'], $data['reset'] ) && (int) $data['reset'] > $now;
+
+			if ( 'hit' === $mode ) {
+				if ( ! $valid ) {
+					$data = array( 'count' => 0, 'reset' => $now + max( 1, (int) $window ) );
+				}
+				$data['count'] = (int) $data['count'] + 1;
+				set_transient( $key, $data, max( 1, (int) $data['reset'] - $now ) );
+			}
+
+			return $valid ? (int) $data['count'] : 0;
+		}
+	}
+
+	if ( ! function_exists( 'higer_core_rl_count' ) ) {
+		/**
+		 * تعداد ضربه‌های ثبت‌شده در پنجره‌ی فعلی یک سطل.
+		 *
+		 * @param string $bucket نام سطل (مثلاً login_ip|1.2.3.4).
+		 * @return int
+		 */
+		function higer_core_rl_count( $bucket ) {
+			global $wpdb;
+
+			if ( ! higer_core_rl_ready() ) {
+				return higer_core_rl_fallback( $bucket );
+			}
+
+			$table = higer_core_rl_table();
+			$row   = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT hits, reset_at FROM {$table} WHERE bucket_hash = %s",
+					hash_hmac( 'sha256', (string) $bucket, wp_salt( 'auth' ) )
+				),
+				ARRAY_A
+			);
+
+			if ( ! is_array( $row ) || (int) $row['reset_at'] <= time() ) {
+				return 0;
+			}
+
+			return (int) $row['hits'];
+		}
+	}
+
+	if ( ! function_exists( 'higer_core_rl_hit' ) ) {
+		/**
+		 * یک ضربه در سطل ثبت می‌کند و شمار جدید را برمی‌گرداند (پنجره‌ی ثابت).
+		 * شمارش با یک دستور اتمیک انجام می‌شود تا درخواست‌های هم‌زمان شمارنده را از دست ندهند.
+		 *
+		 * @param string $bucket نام سطل.
+		 * @param int    $window طول پنجره به ثانیه.
+		 * @return int
+		 */
+		function higer_core_rl_hit( $bucket, $window ) {
+			global $wpdb;
+
+			if ( ! higer_core_rl_ready() ) {
+				return higer_core_rl_fallback( $bucket, $window, 'hit' );
+			}
+
+			$table  = higer_core_rl_table();
+			$window = max( 1, (int) $window );
+			$now    = time();
+			$reset  = $now + $window;
+
+			$written = $wpdb->query(
+				$wpdb->prepare(
+					"INSERT INTO {$table} (bucket_hash, hits, reset_at) VALUES (%s, 1, %d)
+					 ON DUPLICATE KEY UPDATE
+					   hits = IF(reset_at <= %d, 1, hits + 1),
+					   reset_at = IF(reset_at <= %d, %d, reset_at)",
+					hash_hmac( 'sha256', (string) $bucket, wp_salt( 'auth' ) ),
+					$reset,
+					$now,
+					$now,
+					$reset
+				)
+			);
+
+			if ( false === $written ) {
+				error_log( 'Higer rate limiter: atomic write failed.' );
+				return PHP_INT_MAX; // بسته‌تر عمل می‌کنیم؛ سقف دور زده نمی‌شود.
+			}
+
+			return higer_core_rl_count( $bucket );
+		}
+	}
+
+	if ( ! function_exists( 'higer_core_rl_clear' ) ) {
+		/**
+		 * سطل را خالی می‌کند (مثلاً بعد از ورود موفق).
+		 *
+		 * @param string $bucket نام سطل.
+		 * @return void
+		 */
+		function higer_core_rl_clear( $bucket ) {
+			global $wpdb;
+
+			if ( ! higer_core_rl_ready() ) {
+				higer_core_rl_fallback( $bucket, 0, 'count', true );
+				return;
+			}
+
+			$table = higer_core_rl_table();
+			$wpdb->delete(
+				$table,
+				array( 'bucket_hash' => hash_hmac( 'sha256', (string) $bucket, wp_salt( 'auth' ) ) ),
+				array( '%s' )
 			);
 		}
-
-		$data['count'] = (int) $data['count'] + 1;
-		set_transient( $key, $data, max( 1, (int) $data['reset'] - $now ) );
-
-		return $data['count'];
 	}
-}
 
-if ( ! function_exists( 'higer_core_rl_clear' ) ) {
-	/**
-	 * سطل را خالی می‌کند (مثلاً بعد از ورود موفق).
-	 *
-	 * @param string $bucket نام سطل.
-	 * @return void
-	 */
-	function higer_core_rl_clear( $bucket ) {
-		delete_transient( 'higer_rl_' . md5( (string) $bucket ) );
-	}
-}
+	if ( ! function_exists( 'higer_core_rl_cleanup' ) ) {
+		/** پاکسازی روزانهٔ ردیف‌های منقضی تا جدول بی‌نهایت رشد نکند. */
+		function higer_core_rl_cleanup() {
+			global $wpdb;
 
-if ( ! function_exists( 'higer_core_form_token' ) ) {
-	/**
-	 * توکن «زمان صدور + امضای HMAC» می‌سازد. کاربر نمی‌تواند زمان را جعل یا حذف کند.
-	 *
-	 * @param string $action نام عملیات (مثلاً higer_contact).
-	 * @return string
-	 */
-	function higer_core_form_token( $action ) {
-		$issued = time();
+			if ( ! higer_core_rl_ready() ) {
+				return;
+			}
 
-		return $issued . '.' . hash_hmac( 'sha256', $action . '|' . $issued, wp_salt( 'nonce' ) );
-	}
-}
-
-if ( ! function_exists( 'higer_core_verify_form_token' ) ) {
-	/**
-	 * توکن فرم را اعتبارسنجی می‌کند.
-	 *
-	 * @param mixed  $token   توکن دریافتی.
-	 * @param string $action  نام عملیات.
-	 * @param int    $min_age حداقل سن به ثانیه (تله‌ی زمانی ربات‌ها).
-	 * @param int    $max_age حداکثر سن به ثانیه.
-	 * @return bool
-	 */
-	function higer_core_verify_form_token( $token, $action, $min_age = 3, $max_age = 7200 ) {
-		if ( ! is_string( $token ) ) {
-			return false;
+			$table = higer_core_rl_table();
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE reset_at < %d", time() - DAY_IN_SECONDS ) );
 		}
-
-		$parts = explode( '.', $token, 2 );
-
-		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) ) {
-			return false;
+		if ( function_exists( 'add_action' ) ) {
+			add_action( 'higer_daily_rate_cleanup', 'higer_core_rl_cleanup' );
+			add_action( 'init', function () {
+				if ( function_exists( 'wp_next_scheduled' ) && ! wp_next_scheduled( 'higer_daily_rate_cleanup' ) ) {
+					wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'higer_daily_rate_cleanup' );
+				}
+			} );
 		}
-
-		$issued   = (int) $parts[0];
-		$expected = hash_hmac( 'sha256', $action . '|' . $issued, wp_salt( 'nonce' ) );
-
-		if ( ! hash_equals( $expected, $parts[1] ) ) {
-			return false;
-		}
-
-		$age = time() - $issued;
-
-		return $age >= (int) $min_age && $age <= (int) $max_age;
 	}
-}
 
 if ( ! function_exists( 'higer_core_fonts' ) ) {
 	/**
