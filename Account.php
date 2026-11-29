@@ -1,4 +1,5 @@
 <?php
+<?php
 /**
  * Higer Account — صفحه «حساب کاربری» تشک هیگر | نسخه بدون بیلد (v1.1)
  * =====================================================================
@@ -433,14 +434,32 @@ if ( ! function_exists( 'higer_account_process_registration' ) ) {
 			higer_account_redirect_back( 'register' );
 		}
 
-		$mobile = higer_core_normalize_mobile( isset( $_POST['hka_mobile'] ) ? wp_unslash( $_POST['hka_mobile'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
-		$email  = isset( $_POST['hka_email'] ) ? sanitize_email( wp_unslash( $_POST['hka_email'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-		$first  = isset( $_POST['hka_first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['hka_first_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-		$last   = isset( $_POST['hka_last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['hka_last_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$mobile = higer_core_normalize_mobile( isset( $_POST['hka_mobile'] ) && is_scalar( $_POST['hka_mobile'] ) ? wp_unslash( $_POST['hka_mobile'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
+		$email  = isset( $_POST['hka_email'] ) && is_scalar( $_POST['hka_email'] ) ? sanitize_email( wp_unslash( $_POST['hka_email'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$first  = isset( $_POST['hka_first_name'] ) && is_scalar( $_POST['hka_first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['hka_first_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$last   = isset( $_POST['hka_last_name'] ) && is_scalar( $_POST['hka_last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['hka_last_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		/* رمز عبور عمداً sanitize نمی‌شود تا دقیقاً مثل رفتار استاندارد وردپرس بماند. */
 		$password = isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 
 		$generate_password = 'yes' === get_option( 'woocommerce_registration_generate_password' );
+
+		/* شماره همراه باید معتبر باشد؛ پیش‌تر شمارهٔ خالی/نامعتبر به ایمیل ساختگی تبدیل می‌شد. */
+		if ( '' === $mobile ) {
+			wc_add_notice( 'شماره همراه معتبر وارد کنید (مثال: ۰۹۱۲۱۲۳۴۵۶۷).', 'error' );
+			higer_account_redirect_back( 'register' );
+		}
+
+		/* اگر شماره از قبل حساب دارد، ساخت حساب دوم/جعل مالکیت شماره را متوقف می‌کنیم. */
+		if ( higer_account_find_user_by_phone( $mobile ) ) {
+			wc_add_notice( 'برای این شماره قبلاً حساب ساخته شده است. وارد شوید یا رمز عبور را بازیابی کنید.', 'error' );
+			higer_account_redirect_back( 'register' );
+		}
+
+		/* ایمیل اختیاری است، اما اگر وارد شد باید معتبر باشد. */
+		if ( '' !== $email && ! is_email( $email ) ) {
+			wc_add_notice( 'ایمیل واردشده معتبر نیست.', 'error' );
+			higer_account_redirect_back( 'register' );
+		}
 
 		/* همان هوک استاندارد ووکامرس، با امضای درست (افزونه‌های کپچا کار می‌کنند) */
 		$errors = apply_filters( 'woocommerce_process_registration_errors', new WP_Error(), $mobile, $password, $email );
