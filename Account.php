@@ -34,6 +34,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/* ---------------------------------------------------------------------------
+   وابستگی: توابع higer_core_* (هسته‌ی مشترک) در Header.php تعریف شده‌اند.
+   اسنیپت Header.php باید فعال باشد و Priority آن روی 1 باشد.
+   --------------------------------------------------------------------------- */
+
 /* ============================================================
    بخش ۱ — تنظیمات (فقط اینجا را ویرایش کنید)
    ============================================================ */
@@ -49,9 +54,9 @@ function higer_account_config() {
 		'store' => array(
 			'name'         => 'تشک هیگر',
 			'phone'        => '۰۹۱۱۱۱۸۶۴۸۵',
-			'tel'          => 'tel:+989111186485',
-			'whatsapp_url' => 'https://wa.me/989111186485?text=' . rawurlencode( 'سلام، درباره سفارش یا حساب کاربری‌ام در سایت تشک هیگر سؤال داشتم.' ),
-			'telegram_url' => 'https://t.me/+989111186485',
+			'tel'          => higer_core_store( 'tel' ),
+			'whatsapp_url' => higer_core_store( 'whatsapp' ) . '?text=' . rawurlencode( 'سلام، درباره سفارش یا حساب کاربری‌ام در سایت تشک هیگر سؤال داشتم.' ),
+			'telegram_url' => higer_core_store( 'telegram' ),
 			'hours'        => 'همه‌روزه به‌جز روزهای تعطیل، ساعت ۹ الی ۲۱',
 		),
 
@@ -79,11 +84,16 @@ function higer_account_config() {
 		   باید روشن باشد تا تب ثبت‌نام نمایش داده شود. */
 		'registration' => array(
 			'phone_is_username' => true, // true = شماره همراه به‌عنوان نام کاربری ثبت می‌شود
-			'email_required'    => false, // false = ایمیل اختیاری؛ true = ایمیل هم اجباری می‌شود
+			'email_required'    => true,  // تا وقتی کد پیامکی ندارید ایمیل اجباری است؛ تنها راه بازیابی رمز عبور همین است
 			'min_length'        => 10,
 			'max_length'        => 15,
+			'max_attempts_per_ip' => 5,   // سقف تلاش ثبت‌نام در ۱۵ دقیقه برای هر IP
 			'note'              => 'برای ورود بعدی به هیگر، همین شماره همراه را وارد کنید؛ اطلاعیه‌های سفارش نیز با پیامک یا تماس برای شما ارسال می‌شود.',
 		),
+
+		/* --- سقف تلاش ورود (در هر ۱۵ دقیقه) --- */
+		'login_max_per_user' => 5,
+		'login_max_per_ip'   => 20,
 
 		/* --- متن‌های حالت ورود / ثبت‌نام (کاربر مهمان) --- */
 		'guest' => array(
@@ -153,7 +163,7 @@ if ( ! function_exists( 'higer_account_icon' ) ) {
 			'edit'      => '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
 		);
 		$path = isset( $icons[ $name ] ) ? $icons[ $name ] : $icons['grid'];
-		return '<svg class="hka-i" width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $path . '</svg>';
+		return '<svg class="hka-i" focusable="false" style="--hka-glyph-size:' . (int) $size . 'px" width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $path . '</svg>';
 	}
 }
 
@@ -210,94 +220,92 @@ if ( ! function_exists( 'higer_account_status_tone' ) ) {
    بخش ۳ — ثبت‌نام با شماره همراه (شناسه اصلی حساب کاربری)
    ============================================================ */
 
-/* استانداردسازی شماره همراه ایرانی به فرم ۹xxxxxxxxx (۹ رقم بدون صفر ابتدایی) */
+/* استانداردسازی شماره همراه ایرانی به قالب یکتای 09xxxxxxxxx */
 if ( ! function_exists( 'higer_account_normalize_phone' ) ) {
 	function higer_account_normalize_phone( $raw ) {
-		$digits = preg_replace( '/\D+/', '', higer_account_en_digits( (string) $raw ) );
-		if ( '' === $digits ) {
-			return '';
-		}
-		/* حذف پیش‌شماره‌های ۰۰۹۸ و ۹۸ و صفر ابتدایی */
-		$digits = preg_replace( '/^(?:0098|98|0)/', '', $digits );
-		/* اگر کاربر شماره بین‌المللی دیگر وارد کرده باشد، همان را پذیرفتن */
-		return $digits;
+		return higer_core_normalize_mobile( $raw );
 	}
 }
 
-/* یافتن حساب کاربری ثبت‌شده با یک شماره همراه */
+/* یافتن حساب کاربری با یک شماره همراه.
+   نسخه‌ی قبلی تا چهار کوئری پشت‌سرهم روی usermeta می‌زد؛ این نسخه با یک
+   meta_query چند مقداری کار می‌کند و قالب‌های قدیمی (بدون صفر یا با 98) را هم می‌شناسد. */
 if ( ! function_exists( 'higer_account_find_user_by_phone' ) ) {
 	function higer_account_find_user_by_phone( $phone ) {
-		if ( '' === $phone ) {
+		$variants = higer_core_mobile_variants( $phone );
+
+		if ( ! $variants ) {
 			return null;
 		}
-		$meta = get_users( array(
-			'meta_key'   => 'billing_phone',
-			'meta_value' => $phone,
-			'number'     => 1,
-		) );
-		if ( ! empty( $meta ) ) {
-			return $meta[0];
-		}
-		/* سازگاری با حساب‌هایی که شماره را با صفر یا ۹۸ ثبت کرده‌اند */
-		$alts = array( '0' . $phone, '98' . $phone, '+98' . $phone );
-		foreach ( $alts as $alt ) {
-			$meta = get_users( array(
-				'meta_key'   => 'billing_phone',
-				'meta_value' => $alt,
-				'number'     => 1,
-			) );
-			if ( ! empty( $meta ) ) {
-				return $meta[0];
+
+		foreach ( $variants as $login ) {
+			$user = get_user_by( 'login', $login );
+			if ( $user ) {
+				return $user;
 			}
 		}
+
+		$meta_keys = array( 'higer_mobile', 'billing_phone' );
+
+		foreach ( $meta_keys as $meta_key ) {
+			$users = get_users(
+				array(
+					'number'      => 2,
+					'count_total' => false,
+					'meta_query'  => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- فقط هنگام ورود و ثبت‌نام اجرا می‌شود.
+						array(
+							'key'     => $meta_key,
+							'value'   => $variants,
+							'compare' => 'IN',
+						),
+					),
+				)
+			);
+
+			if ( 1 === count( $users ) ) {
+				return $users[0];
+			}
+			if ( count( $users ) > 1 ) {
+				return null; /* دو حساب با یک شماره: حدس نمی‌زنیم */
+			}
+		}
+
 		return null;
 	}
 }
 
-/* اعتبارسنجی فرم ثبت‌نام: شماره همراه الزامی، منحصربه‌فرد و معتبر */
+/* اعتبارسنجی ثبت‌نام.
+   امضای درست فیلتر woocommerce_process_registration_errors چهار آرگومان دارد:
+   ( WP_Error, نام کاربری, رمز عبور, ایمیل ). نسخه‌ی قبلی ترتیب را اشتباه
+   نوشته بود و $errors در عمل رشته‌ی رمز عبور بود. */
 if ( ! function_exists( 'higer_account_validate_registration' ) ) {
-	function higer_account_validate_registration( $username, $email, $errors ) {
+	function higer_account_validate_registration( $errors, $username = '', $password = '', $email = '' ) {
+		if ( ! is_wp_error( $errors ) ) {
+			$errors = new WP_Error();
+		}
+
 		$cfg = higer_account_config();
 		$reg = $cfg['registration'];
 
 		$raw_phone = isset( $_POST['hka_mobile'] ) ? wp_unslash( $_POST['hka_mobile'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-		$phone     = higer_account_normalize_phone( $raw_phone );
+		$phone     = higer_core_normalize_mobile( $raw_phone );
 		$raw_email = isset( $_POST['hka_email'] ) ? sanitize_email( wp_unslash( $_POST['hka_email'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 
-		/* ۱) شماره همراه الزامی و معتبر */
 		if ( '' === $phone ) {
-			$errors->add( 'hka_phone_empty', 'لطفاً شماره همراه خود را وارد کنید.' );
-		} else {
-			$len = strlen( $phone );
-			if ( $len < (int) $reg['min_length'] || $len > (int) $reg['max_length'] ) {
-				$errors->add( 'hka_phone_length', 'شماره همراه واردشده معتبر نیست. مثال صحیح: ۰۹۱۱۱۱۸۶۴۸۵' );
-			} elseif ( (int) $reg['phone_is_username'] && preg_match( '/^9\d{9}$/', $phone ) ) {
-				/* بررسی یکتا بودن شماره همراه در میان همه حساب‌ها */
-				if ( higer_account_find_user_by_phone( $phone ) ) {
-					$errors->add( 'hka_phone_exists', 'این شماره همراه قبلاً در هیگر ثبت شده است. به همین شماره وارد شوید یا رمز عبور را بازیابی کنید.' );
-				}
-			}
+			$errors->add( 'hka_phone_invalid', 'شماره همراه معتبر نیست. نمونه‌ی درست: ۰۹۱۲۳۴۵۶۷۸۹' );
+		} elseif ( higer_account_find_user_by_phone( $phone ) ) {
+			/* پیام یکسان: وجود حساب لو نمی‌رود و فرق شماره و ایمیل هم معلوم نمی‌شود. */
+			$errors->add( 'hka_exists', 'این اطلاعات قبلاً ثبت شده است. اگر حساب کاربری دارید، از بخش «ورود» وارد شوید یا رمز عبور را بازیابی کنید.' );
 		}
 
-		/* ۲) ایمیل: اختیاری (بسته به تنظیمات) اما در صورت وارد شدن باید معتبر باشد */
-		if ( '' !== $raw_email ) {
-			if ( ! is_email( $raw_email ) ) {
-				$errors->add( 'hka_email_invalid', 'نشانی ایمیل واردشده معتبر نیست.' );
-			} elseif ( email_exists( $raw_email ) ) {
-				$errors->add( 'hka_email_exists', 'این نشانی ایمیل قبلاً در هیگر ثبت شده است.' );
-			}
-		} elseif ( ! empty( $reg['email_required'] ) ) {
-			$errors->add( 'hka_email_empty', 'لطفاً نشانی ایمیل خود را وارد کنید.' );
+		if ( '' !== $raw_email && ! is_email( $raw_email ) ) {
+			$errors->add( 'hka_email_invalid', 'نشانی ایمیل واردشده معتبر نیست.' );
+		} elseif ( is_email( $raw_email ) && email_exists( $raw_email ) ) {
+			$errors->add( 'hika_exists', 'این اطلاعات قبلاً ثبت شده است. اگر حساب کاربری دارید، از بخش «ورود» وارد شوید یا رمز عبور را بازیابی کنید.' );
+		} elseif ( '' === $raw_email && ! empty( $reg['email_required'] ) ) {
+			$errors->add( 'hka_email_empty', 'برای بازیابی رمز عبور، وارد کردن ایمیل لازم است.' );
 		}
 
-		/* ۳) اگر ووکامرس نام کاربری دلخواه می‌خواهد، آن را از شماره همراه می‌سازیم */
-		if ( $errors->get_error_codes() ) {
-			return $errors;
-		}
-		if ( 'no' === get_option( 'woocommerce_registration_generate_username' ) && '' === trim( (string) $username ) && (int) $reg['phone_is_username'] && '' !== $phone ) {
-			$_POST['username'] = $phone; // phpcs:ignore WordPress.Security.NonceVerification
-			$_POST['billing_phone'] = $phone; // phpcs:ignore WordPress.Security.NonceVerification
-		}
 		return $errors;
 	}
 	if ( function_exists( 'add_filter' ) ) {
@@ -305,11 +313,11 @@ if ( ! function_exists( 'higer_account_validate_registration' ) ) {
 	}
 }
 
-/* ساختن نام کاربری از شماره همراه در مرحله ایجاد حساب مشتری جدید */
+/* ساختن نام کاربری از شماره همراه در مرحله‌ی ایجاد حساب مشتری جدید */
 if ( ! function_exists( 'higer_account_new_customer_data' ) ) {
 	function higer_account_new_customer_data( $data ) {
 		$cfg   = higer_account_config();
-		$phone = higer_account_normalize_phone( isset( $_POST['hka_mobile'] ) ? wp_unslash( $_POST['hka_mobile'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
+		$phone = higer_core_normalize_mobile( isset( $_POST['hka_mobile'] ) ? wp_unslash( $_POST['hka_mobile'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
 
 		if ( '' === $phone ) {
 			return $data;
@@ -324,17 +332,16 @@ if ( ! function_exists( 'higer_account_new_customer_data' ) ) {
 				$username = $phone . $attempt;
 			}
 			$data['user_login'] = $username;
-
-			/* نام نمایشی شماره همراه در لیست کاربران پیشخوان */
-			$data['display_name'] = higer_account_fa( $phone );
+			$data['display_name'] = higer_core_digits_to_fa( $phone );
 		}
 
-		/* ایمیل: اگر کاربر وارد نکرده باشد، یک ایمیل رزرو درونی ساخته می‌شود (چون وردپرس آن را اجباری می‌داند) */
+		/* ایمیل: اگر کاربر وارد نکرده باشد، یک ایمیل رزرو درونی ساخته می‌شود.
+		   دامنه‌ی .invalid رزروشده‌ی RFC 2606 است و ایمیل برگشتی نمی‌فرستد. */
 		$raw_email = isset( $_POST['hka_email'] ) ? sanitize_email( wp_unslash( $_POST['hka_email'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( is_email( $raw_email ) ) {
 			$data['user_email'] = $raw_email;
 		} elseif ( empty( $data['user_email'] ) || ! is_email( $data['user_email'] ) ) {
-			$data['user_email'] = 'customer-' . $phone . '@guests.higermattress.ir';
+			$data['user_email'] = 'customer-' . $phone . '@guests.higer.invalid';
 		}
 
 		return $data;
@@ -344,15 +351,16 @@ if ( ! function_exists( 'higer_account_new_customer_data' ) ) {
 	}
 }
 
-/* ثبت شماره همراه، ایمیل اختیاری و نام کاربر در متا (بلافاصله پس از ساخت حساب) */
+/* ثبت شماره همراه، ایمیل و نام در متا (بلافاصله پس از ساخت حساب) */
 if ( ! function_exists( 'higer_account_save_registration_fields' ) ) {
 	function higer_account_save_registration_fields( $customer_id ) {
-		$phone = higer_account_normalize_phone( isset( $_POST['hka_mobile'] ) ? wp_unslash( $_POST['hka_mobile'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
+		$phone = higer_core_normalize_mobile( isset( $_POST['hka_mobile'] ) ? wp_unslash( $_POST['hka_mobile'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
 		$email = isset( $_POST['hka_email'] ) ? sanitize_email( wp_unslash( $_POST['hka_email'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$first = isset( $_POST['hka_first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['hka_first_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$last  = isset( $_POST['hka_last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['hka_last_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 
 		if ( '' !== $phone ) {
+			update_user_meta( $customer_id, 'higer_mobile', $phone );
 			update_user_meta( $customer_id, 'billing_phone', $phone );
 			update_user_meta( $customer_id, 'shipping_phone', $phone );
 			update_user_meta( $customer_id, 'hka_primary_phone', $phone );
@@ -376,52 +384,220 @@ if ( ! function_exists( 'higer_account_save_registration_fields' ) ) {
 	}
 }
 
-/* ورود با شماره همراه: اگر کاربر در فیلد ورود فقط شماره همراه بنویسد، به نام کاربری واقعی تبدیل می‌شود */
-if ( ! function_exists( 'higer_account_login_by_phone' ) ) {
-	function higer_account_login_by_phone( $username ) {
-		if ( is_email( $username ) || '' === trim( (string) $username ) ) {
-			return $username;
-		}
-		$digits = preg_replace( '/\D+/', '', higer_account_en_digits( (string) $username ) );
-		if ( strlen( $digits ) < 8 ) {
-			return $username;
-		}
-		$phone    = higer_account_normalize_phone( $digits );
-		$attempts = array(
-			$phone,
-			'0' . $phone,
-			'98' . $phone,
-			'+98' . $phone,
-			'customer-' . $phone,
-		);
-		foreach ( $attempts as $candidate ) {
-			$by_login = username_exists( $candidate );
-			if ( $by_login ) {
-				return is_object( $by_login ) ? $by_login->user_login : (string) $by_login;
-			}
-		}
-		$found = higer_account_find_user_by_phone( $phone );
-		if ( $found ) {
-			return $found->user_login;
-		}
-		return $username;
-	}
-	if ( function_exists( 'add_filter' ) ) {
-		add_filter( 'pre_option_woocommerce_registration_generate_username', function () { return 'no'; }, 5 );
-		add_filter( 'authenticate', 'higer_account_login_by_phone', 20, 1 );
-		add_filter( 'woocommerce_process_login_errors', function ( $validation_error, $username, $password ) {
-			/* پیام خطای واضح‌تر اگر شماره همراه ثبت نشده باشد */
-			if ( is_wp_error( $validation_error ) && ! $validation_error->get_error_codes() ) {
-				$phone = higer_account_normalize_phone( $username );
-				if ( '' !== $phone && ! username_exists( $phone ) && ! higer_account_find_user_by_phone( $phone ) ) {
-					$validation_error->add( 'hka_no_account', 'حسابی با این شماره همراه در هیگر یافت نشد. ابتدا از تب «ثبت‌نام سریع» عضو شوید.' );
-				}
-			}
-			return $validation_error;
-		}, 20, 3 );
+/* ============================================================
+   پردازش ثبت‌نام و ورود
+   ------------------------------------------------------------
+   چرا این بخش اضافه شد؟
+   • نسخه‌ی قبلی فرم ثبت‌نام را به ووکامرس می‌سپرد، ولی فیلد email را
+     نمی‌فرستاد؛ در نتیجه ووکامرس درخواست را نادیده می‌گرفت و هیچ حسابی
+     ساخته نمی‌شد. اینجا خودمان فرم را می‌خوانیم و حساب را می‌سازیم.
+   • چون این هندلر قبل از هندلر خود ووکامرس (اولویت ۲۰) اجرا می‌شود و
+     خروج می‌دهد، فرم پیش‌فرض ووکامرس هم دیگر دوباره چاپ نمی‌شود.
+   • نام کاربری از شماره ساخته می‌شود، پیام خطا یکسان است و برای ورود
+     سقف تلاش وجود دارد.
+   ============================================================ */
+
+if ( ! function_exists( 'higer_account_redirect_back' ) ) {
+	/**
+	 * بعد از خطا به صفحه‌ی حساب برمی‌گردد و تب درست را باز می‌کند.
+	 *
+	 * @param string $tab تب مقصد (login یا register).
+	 * @return void
+	 */
+	function higer_account_redirect_back( $tab = 'login' ) {
+		$url = add_query_arg( 'hka', sanitize_key( $tab ), wc_get_page_permalink( 'myaccount' ) );
+		wp_safe_redirect( $url );
+		exit;
 	}
 }
 
+if ( ! function_exists( 'higer_account_process_registration' ) ) {
+	/**
+	 * ثبت‌نام با شماره همراه.
+	 *
+	 * @return void
+	 */
+	function higer_account_process_registration() {
+		$nonce = isset( $_POST['woocommerce-register-nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['woocommerce-register-nonce'] ) ) : '';
+
+		if ( ! wp_verify_nonce( $nonce, 'woocommerce-register' ) ) {
+			wc_add_notice( 'نشست صفحه منقضی شده است. لطفاً صفحه را تازه کنید و دوباره تلاش کنید.', 'error' );
+			higer_account_redirect_back( 'register' );
+		}
+
+		$cfg = higer_account_config();
+
+		/* سقف تلاش ثبت‌نام برای هر IP */
+		if ( higer_core_rl_hit( 'register_ip|' . higer_core_client_ip(), 15 * MINUTE_IN_SECONDS ) > (int) $cfg['registration']['max_attempts_per_ip'] ) {
+			wc_add_notice( 'تعداد درخواست‌ها زیاد بود. لطفاً چند دقیقه دیگر دوباره تلاش کنید.', 'error' );
+			higer_account_redirect_back( 'register' );
+		}
+
+		$mobile = higer_core_normalize_mobile( isset( $_POST['hka_mobile'] ) ? wp_unslash( $_POST['hka_mobile'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
+		$email  = isset( $_POST['hka_email'] ) ? sanitize_email( wp_unslash( $_POST['hka_email'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$first  = isset( $_POST['hka_first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['hka_first_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$last   = isset( $_POST['hka_last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['hka_last_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		/* رمز عبور عمداً sanitize نمی‌شود تا دقیقاً مثل رفتار استاندارد وردپرس بماند. */
+		$password = isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+
+		$generate_password = 'yes' === get_option( 'woocommerce_registration_generate_password' );
+
+		/* همان هوک استاندارد ووکامرس، با امضای درست (افزونه‌های کپچا کار می‌کنند) */
+		$errors = apply_filters( 'woocommerce_process_registration_errors', new WP_Error(), $mobile, $password, $email );
+
+		if ( ! is_wp_error( $errors ) ) {
+			$errors = new WP_Error();
+		}
+
+		if ( $errors->has_errors() ) {
+			foreach ( $errors->get_error_messages() as $message ) {
+				wc_add_notice( $message, 'error' );
+			}
+			higer_account_redirect_back( 'register' );
+		}
+
+		if ( $generate_password ) {
+			$password = wp_generate_password( 12, false );
+		} elseif ( strlen( $password ) < 8 ) {
+			wc_add_notice( 'رمز عبور باید دست‌کم ۸ نویسه باشد.', 'error' );
+			higer_account_redirect_back( 'register' );
+		}
+
+		if ( '' === $email ) {
+			$email = 'customer-' . $mobile . '@guests.higer.invalid';
+		}
+
+		$customer_id = wc_create_new_customer(
+			$email,
+			$mobile,
+			$password,
+			array(
+				'first_name' => $first,
+				'last_name'  => $last,
+			)
+		);
+
+		if ( is_wp_error( $customer_id ) ) {
+			wc_add_notice( 'ثبت‌نام انجام نشد. لطفاً اطلاعات دیگری را امتحان کنید یا با پشتیبانی تماس بگیرید.', 'error' );
+			higer_account_redirect_back( 'register' );
+		}
+
+		update_user_meta( $customer_id, 'higer_mobile', $mobile );
+
+		wc_set_customer_auth_cookie( $customer_id, true );
+		wp_set_current_user( $customer_id );
+
+		wp_safe_redirect( wc_get_page_permalink( 'myaccount' ) );
+		exit;
+	}
+}
+
+if ( ! function_exists( 'higer_account_process_login' ) ) {
+	/**
+	 * ورود با شماره همراه یا ایمیل.
+	 *
+	 * @return void
+	 */
+	function higer_account_process_login() {
+		$nonce = isset( $_POST['woocommerce-login-nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['woocommerce-login-nonce'] ) ) : '';
+
+		if ( ! wp_verify_nonce( $nonce, 'woocommerce-login' ) ) {
+			wc_add_notice( 'نشست صفحه منقضی شده است. لطفاً صفحه را تازه کنید و دوباره تلاش کنید.', 'error' );
+			higer_account_redirect_back( 'login' );
+		}
+
+		$cfg     = higer_account_config();
+		$login   = isset( $_POST['username'] ) ? trim( (string) wp_unslash( $_POST['username'] ) ) : '';
+		$pass    = isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$remember = ! empty( $_POST['rememberme'] );
+
+		$ip_key   = 'login_ip|' . higer_core_client_ip();
+		$user_key = 'login_user|' . strtolower( $login );
+
+		if ( higer_core_rl_count( $ip_key ) >= (int) $cfg['login_max_per_ip'] || higer_core_rl_count( $user_key ) >= (int) $cfg['login_max_per_user'] ) {
+			wc_add_notice( 'تعداد تلاش‌های ناموفق زیاد بود. لطفاً ۱۵ دقیقه دیگر دوباره تلاش کنید.', 'error' );
+			higer_account_redirect_back( 'login' );
+		}
+
+		/* نگاشت شماره همراه به نام کاربری واقعی */
+		$user_login = $login;
+		$mobile     = higer_core_normalize_mobile( $login );
+
+		if ( '' !== $mobile ) {
+			$found = higer_account_find_user_by_phone( $mobile );
+			if ( $found ) {
+				$user_login = $found->user_login;
+			}
+		}
+
+		$user = wp_signon(
+			array(
+				'user_login'    => $user_login,
+				'user_password' => $pass,
+				'remember'      => $remember,
+			),
+			is_ssl()
+		);
+
+		if ( is_wp_error( $user ) ) {
+			higer_core_rl_hit( $ip_key, 15 * MINUTE_IN_SECONDS );
+			higer_core_rl_hit( $user_key, 15 * MINUTE_IN_SECONDS );
+			/* پیام یکسان: معلوم نمی‌شود حساب وجود دارد یا نه. */
+			wc_add_notice( 'شماره همراه یا رمز عبور نادرست است.', 'error' );
+			higer_account_redirect_back( 'login' );
+		}
+
+		higer_core_rl_clear( $user_key );
+
+		wp_safe_redirect( wc_get_page_permalink( 'myaccount' ) );
+		exit;
+	}
+}
+
+if ( ! function_exists( 'higer_account_handle_requests' ) ) {
+	/**
+	 * نقطه‌ی ورود فرم‌های حساب کاربری. قبل از هندلر خود ووکامرس اجرا می‌شود
+	 * تا فرم پیش‌فرض ووکامرس دوباره چاپ نشود و خطاها قابل‌اعتماد برسند.
+	 *
+	 * @return void
+	 */
+	function higer_account_handle_requests() {
+		if ( is_user_logged_in() ) {
+			return;
+		}
+
+		if ( isset( $_POST['register'], $_POST['hka_mobile'] ) ) {
+			higer_account_process_registration();
+			return;
+		}
+
+		if ( isset( $_POST['login'], $_POST['username'] ) ) {
+			higer_account_process_login();
+		}
+	}
+	if ( function_exists( 'add_action' ) ) {
+		add_action( 'wp_loaded', 'higer_account_handle_requests', 15 );
+	}
+}
+
+/* یکسان‌سازی پیام خطای ورود برای همه‌ی مسیرهای وردپرس و ووکامرس.
+   نسخه‌ی قبلی از فیلتر authenticate به‌جای «کاربر» استفاده می‌کرد که
+   با امضای واقعی فیلتر ناسازگار بود و در PHP 8 خطای TypeError می‌داد. */
+if ( ! function_exists( 'higer_account_unify_login_error' ) ) {
+	function higer_account_unify_login_error( $user, $username = '', $password = '' ) {
+		if ( is_wp_error( $user ) ) {
+			$leaky = array( 'invalid_username', 'incorrect_password', 'invalid_email', 'empty_password', 'empty_username' );
+			if ( array_intersect( $user->get_error_codes(), $leaky ) ) {
+				return new WP_Error( 'higer_login_failed', 'شماره همراه یا رمز عبور نادرست است.' );
+			}
+		}
+
+		return $user;
+	}
+	if ( function_exists( 'add_filter' ) ) {
+		add_filter( 'authenticate', 'higer_account_unify_login_error', 100, 3 );
+	}
+}
 /* پنهان‌کردن اختیاری تب دانلودها از منوی ووکامرس */
 if ( ! function_exists( 'higer_account_filter_menu_items' ) ) {
 	function higer_account_filter_menu_items( $items ) {
@@ -464,21 +640,24 @@ if ( ! function_exists( 'higer_account_assets' ) ) {
 .higer-account :is(ul,ol){list-style:none}
 .higer-account a{color:inherit;text-decoration:none!important;background:none}
 .higer-account svg{flex:none;display:block}
-.higer-account .hka-i{display:inline-block;vertical-align:middle}
+.higer-account svg.hka-i{display:block;flex:0 0 auto;width:var(--hka-glyph-size,18px);height:var(--hka-glyph-size,18px);max-width:100%;max-height:100%;padding:0;margin:0;box-sizing:content-box}
+.higer-account :is(.hka-benefit-ico,.hka-contact-ico,.hka-kpi-ico){display:inline-grid;grid-template:1fr/1fr;place-items:center;flex:none;line-height:0;margin:0;padding:0}
+.higer-account :is(.hka-main-col,.hka-nav-col,.hka-kpi,.hka-guest-side,.hka-auth-card,.hka-contact-row>div,.hka-benefit>div){min-width:0}
+.higer-account .hka-contact-row b{overflow-wrap:anywhere}
 .higer-account [hidden]{display:none!important}
 .higer-account :focus-visible{outline:3px solid var(--hka-gold-600);outline-offset:3px}
 .higer-account .hka-wrap{width:100%;max-width:1320px;margin-inline:auto;padding-inline:16px}
 @media(min-width:640px){.higer-account .hka-wrap{padding-inline:24px}}
 
 /* نشان‌ها و دکمه‌های مشترک */
-.higer-account .hka-kicker{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(217,161,59,.5);background:rgba(255,255,255,.8);color:var(--hka-gold-600);border-radius:9999px;padding:5px 14px;font-size:11px;font-weight:800}
+.higer-account .hka-kicker{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(217,161,59,.5);background:rgba(255,255,255,.8);color:var(--hka-gold-600);border-radius:8px;padding:5px 14px;font-size:13px;font-weight:800}
 .higer-account .hka-kicker.is-dark{background:rgba(7,15,29,.55);color:var(--hka-gold-300);border-color:rgba(217,161,59,.4)}
 .higer-account .hka-gold-text{background:linear-gradient(175deg,#f8ead0 8%,#e7b95c 35%,#d9a13b 52%,#a86f1c 78%,#e7b95c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.higer-account :is(a,button).hka-btn-gold{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:9999px;padding:13px 24px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hka-navy-900)!important;font:inherit;font-size:13.5px;font-weight:900;cursor:pointer;white-space:nowrap;box-shadow:0 12px 26px rgba(217,161,59,.34),inset 0 1px 0 rgba(255,255,255,.75);transition:transform .22s,filter .22s}
+.higer-account :is(a,button).hka-btn-gold{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:8px;padding:13px 24px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hka-navy-900)!important;font:inherit;font-size:13.5px;font-weight:900;cursor:pointer;white-space:nowrap;box-shadow:0 12px 26px rgba(217,161,59,.34),inset 0 1px 0 rgba(255,255,255,.75);transition:transform .22s,filter .22s}
 .higer-account :is(a,button).hka-btn-gold:hover{transform:translateY(-2px);filter:brightness(1.04)}
-.higer-account :is(a,button).hka-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(243,217,139,.4);background:rgba(7,15,29,.35);color:var(--hka-gold-200)!important;border-radius:9999px;padding:11px 20px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;transition:all .2s}
+.higer-account :is(a,button).hka-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(243,217,139,.4);background:rgba(7,15,29,.35);color:var(--hka-gold-200)!important;border-radius:8px;padding:11px 20px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;transition:all .2s}
 .higer-account :is(a,button).hka-btn-outline:hover{border-color:rgba(243,217,139,.8);background:rgba(243,217,139,.1)}
-.higer-account :is(a,button).hka-btn-dark{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:9999px;padding:10px 18px;background:var(--hka-navy-900);color:var(--hka-gold-300)!important;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:background .2s}
+.higer-account :is(a,button).hka-btn-dark{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:8px;padding:10px 18px;background:var(--hka-navy-900);color:var(--hka-gold-300)!important;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:background .2s}
 .higer-account :is(a,button).hka-btn-dark:hover{background:var(--hka-navy-800)}
 
 /* سربرگ سرمه‌ای */
@@ -495,51 +674,51 @@ if ( ! function_exists( 'higer_account_assets' ) ) {
 .higer-account .hka-hero-user{display:flex;flex-direction:column;gap:20px}
 @media(min-width:900px){.higer-account .hka-hero-user{flex-direction:row;align-items:center;justify-content:space-between}}
 .higer-account .hka-user-id{display:flex;align-items:center;gap:16px}
-.higer-account .hka-avatar{width:64px;height:64px;border-radius:20px;border:1.5px solid rgba(243,217,139,.45);background:radial-gradient(circle at 30% 25%,rgba(236,196,112,.28),rgba(7,15,29,.75));color:var(--hka-gold-300);display:grid;place-items:center;font-size:24px;font-weight:900;overflow:hidden;flex:none}
+.higer-account .hka-avatar{width:64px;height:64px;border-radius:11px;border:1.5px solid rgba(243,217,139,.45);background:radial-gradient(circle at 30% 25%,rgba(236,196,112,.28),rgba(7,15,29,.75));color:var(--hka-gold-300);display:grid;place-items:center;font-size:24px;font-weight:900;overflow:hidden;flex:none}
 .higer-account .hka-avatar img{width:100%;height:100%;object-fit:cover}
 .higer-account .hka-hero-title{margin-top:8px;font-size:26px;color:#fff}
 @media(min-width:640px){.higer-account .hka-hero-title{font-size:34px}}
 .higer-account .hka-hero-sub{margin-top:6px;max-width:580px;font-size:13px;line-height:1.95;color:rgba(248,234,208,.82)}
 .higer-account .hka-user-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.higer-account .hka-meta-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:9999px;border:1px solid rgba(243,217,139,.24);background:rgba(7,15,29,.45);font-size:11.5px;font-weight:700;color:var(--hka-gold-200)}
+.higer-account .hka-meta-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:8px;border:1px solid rgba(243,217,139,.24);background:rgba(7,15,29,.45);font-size:13px;font-weight:700;color:var(--hka-gold-200)}
 .higer-account .hka-hero-btns{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 
 /* بخش اصلی و پیام‌های ووکامرس */
 .higer-account .hka-body{padding-block:36px 68px}
-.higer-account .hka-notices :is(.woocommerce-message,.woocommerce-info,.woocommerce-error){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 18px;padding:13px 18px;border:1px solid var(--hka-line);border-radius:16px;background:#fff;font-size:13px;font-weight:700;list-style:none;box-shadow:0 10px 24px rgba(16,36,62,.05)}
+.higer-account .hka-notices :is(.woocommerce-message,.woocommerce-info,.woocommerce-error){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 18px;padding:13px 18px;border:1px solid var(--hka-line);border-radius:9px;background:#fff;font-size:13px;font-weight:700;list-style:none;box-shadow:0 10px 24px rgba(16,36,62,.05)}
 .higer-account .hka-notices .woocommerce-error{border-color:rgba(185,28,28,.35);background:#fef2f2;color:#991b1b}
 .higer-account .hka-notices .woocommerce-error li{list-style:none}
 
 /* ================== حالت مهمان: ورود / ثبت‌نام ================== */
-.higer-account .hka-auth-grid{display:grid;gap:24px;align-items:start}
+.higer-account .hka-auth-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
 @media(min-width:1024px){.higer-account .hka-auth-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.9fr);gap:28px}}
-.higer-account .hka-auth-card{padding:26px;border:1px solid var(--hka-line);border-radius:28px;background:#fff;box-shadow:0 24px 60px rgba(16,36,62,.08)}
+.higer-account .hka-auth-card{padding:26px;border:1px solid var(--hka-line);border-radius:14px;background:#fff;box-shadow:0 24px 60px rgba(16,36,62,.08)}
 @media(min-width:640px){.higer-account .hka-auth-card{padding:34px}}
-.higer-account .hka-auth-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:5px;border-radius:16px;background:var(--hka-paper);border:1px solid var(--hka-line);margin-bottom:24px}
-.higer-account button.hka-auth-tab{padding:11px 14px;border:0;border-radius:12px;background:transparent;font:inherit;font-size:13.5px;font-weight:900;color:var(--hka-navy-700);cursor:pointer;transition:all .2s}
+.higer-account .hka-auth-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:5px;border-radius:9px;background:var(--hka-paper);border:1px solid var(--hka-line);margin-bottom:24px}
+.higer-account button.hka-auth-tab{padding:11px 14px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:13.5px;font-weight:900;color:var(--hka-navy-700);cursor:pointer;transition:all .2s}
 .higer-account button.hka-auth-tab[aria-selected="true"]{background:var(--hka-navy-900);color:var(--hka-gold-300);box-shadow:0 8px 20px rgba(16,36,62,.18)}
 
 .higer-account .hka-field{display:flex;flex-direction:column;gap:6px;margin-bottom:15px}
 .higer-account .hka-field label{font-size:12.5px;font-weight:800;color:var(--hka-navy-800)}
 .higer-account .hka-field label i{font-style:normal;color:var(--hka-gold-600)}
 .higer-account .hka-pass-wrap{position:relative;display:flex;align-items:center}
-.higer-account .hka-field input,.higer-account .hka-native :is(input[type="text"],input[type="email"],input[type="tel"],input[type="password"],input[type="number"],select,textarea){width:100%;margin:0;border:1.5px solid var(--hka-line);border-radius:14px;padding:12px 14px;background:#fffdf6;color:var(--hka-navy-900);font:inherit;font-size:13.5px;font-weight:700;line-height:1.6;outline:none;box-shadow:none;transition:border-color .2s,box-shadow .2s}
+.higer-account .hka-field input,.higer-account .hka-native :is(input[type="text"],input[type="email"],input[type="tel"],input[type="password"],input[type="number"],select,textarea){width:100%;margin:0;border:1.5px solid var(--hka-line);border-radius:8px;padding:12px 14px;background:#fffdf6;color:var(--hka-navy-900);font:inherit;font-size:13.5px;font-weight:700;line-height:1.6;outline:none;box-shadow:none;transition:border-color .2s,box-shadow .2s}
 .higer-account .hka-field input:focus,.higer-account .hka-native :is(input,select,textarea):focus{border-color:var(--hka-gold-500);box-shadow:0 0 0 4px rgba(217,161,59,.15)}
 .higer-account .hka-field input[dir="ltr"]{text-align:left}
 .higer-account .hka-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:575px){.higer-account .hka-field-row{grid-template-columns:1fr}}
-.higer-account .hka-field .hka-opt-tag{margin-inline-start:5px;padding:1px 7px;border-radius:999px;background:var(--hka-paper);border:1px solid var(--hka-line);font-size:10px;font-weight:800;color:var(--hka-navy-600);vertical-align:middle}
-.higer-account .hka-phone-note{display:flex;align-items:flex-start;gap:8px;margin-bottom:16px;padding:11px 13px;border:1px solid rgba(217,161,59,.32);border-radius:14px;background:#fff9ec;font-size:11.5px;line-height:1.85;color:var(--hka-navy-800)}
+.higer-account .hka-field .hka-opt-tag{margin-inline-start:5px;padding:1px 7px;border-radius:8px;background:var(--hka-paper);border:1px solid var(--hka-line);font-size:12px;font-weight:800;color:var(--hka-navy-600);vertical-align:middle}
+.higer-account .hka-phone-note{display:flex;align-items:flex-start;gap:8px;margin-bottom:16px;padding:11px 13px;border:1px solid rgba(217,161,59,.32);border-radius:8px;background:#fff9ec;font-size:13px;line-height:1.85;color:var(--hka-navy-800)}
 .higer-account .hka-phone-note .hka-i{color:var(--hka-gold-600);margin-top:3px;flex:none}
-.higer-account .hka-contact-card{display:grid;gap:12px;padding:18px;border:1px solid var(--hka-line);border-radius:20px;background:#fffdf8}
-.higer-account .hka-contact-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--hka-line);border-radius:14px;background:var(--hka-cream)}
-.higer-account .hka-contact-ico{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--hka-navy-900);color:var(--hka-gold-400);flex:none}
-.higer-account .hka-contact-row small{display:block;font-size:10.5px;font-weight:700;color:var(--hka-navy-600)}
+.higer-account .hka-contact-card{display:grid;gap:12px;padding:18px;border:1px solid var(--hka-line);border-radius:11px;background:#fffdf8}
+.higer-account .hka-contact-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--hka-line);border-radius:8px;background:var(--hka-cream)}
+.higer-account .hka-contact-ico{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;background:var(--hka-navy-900);color:var(--hka-gold-400);flex:none}
+.higer-account .hka-contact-row small{display:block;font-size:12px;font-weight:700;color:var(--hka-navy-600)}
 .higer-account .hka-contact-row b{display:block;font-size:13.5px;font-weight:900;color:var(--hka-navy-900);direction:ltr;unicode-bidi:embed;text-align:right}
-.higer-account .hka-contact-row a.hka-contact-edit{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;border:1px solid var(--hka-line);font-size:11px;font-weight:800;color:var(--hka-gold-600);transition:border-color .2s,background .2s}
+.higer-account .hka-contact-row a.hka-contact-edit{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;border:1px solid var(--hka-line);font-size:13px;font-weight:800;color:var(--hka-gold-600);transition:border-color .2s,background .2s}
 .higer-account .hka-contact-row a.hka-contact-edit:hover{border-color:var(--hka-gold-500);background:#fff}
-.higer-account .hka-pass-wrap input{padding-left:44px}
-.higer-account button.hka-eye-btn{position:absolute;left:8px;width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--hka-navy-600);display:grid;place-items:center;cursor:pointer}
+.higer-account .hka-field .hka-pass-wrap input{min-width:0;min-height:48px;padding-left:56px}
+.higer-account .hka-pass-wrap button.hka-eye-btn{position:absolute;left:3px;top:50%;transform:translateY(-50%);box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--hka-navy-600);display:grid;grid-template:1fr/1fr;place-items:center;line-height:1;cursor:pointer}
 .higer-account button.hka-eye-btn:hover{background:var(--hka-paper);color:var(--hka-navy-900)}
 .higer-account .hka-auth-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 18px;font-size:12.5px}
 .higer-account .hka-remember{display:inline-flex;align-items:center;gap:7px;font-weight:700;color:var(--hka-navy-700);cursor:pointer}
@@ -547,52 +726,52 @@ if ( ! function_exists( 'higer_account_assets' ) ) {
 .higer-account a.hka-lost-link{font-weight:800;color:var(--hka-gold-600)}
 .higer-account a.hka-lost-link:hover{text-decoration:underline!important}
 .higer-account .hka-auth-submit{width:100%;padding-block:14px}
-.higer-account .hka-privacy-note,.higer-account .woocommerce-privacy-policy-text{margin-bottom:14px;font-size:11.5px;line-height:1.9;color:var(--hka-navy-600)}
+.higer-account .hka-privacy-note,.higer-account .woocommerce-privacy-policy-text{margin-bottom:14px;font-size:13px;line-height:1.9;color:var(--hka-navy-600)}
 
 /* کارت مزایای عضویت کنار فرم ورود */
-.higer-account .hka-guest-side{padding:26px;border-radius:28px;border:1px solid rgba(243,217,139,.28);background:radial-gradient(420px 220px at 90% 0%,rgba(217,161,59,.18),transparent 70%),linear-gradient(165deg,#0b1a30 0%,#10243e 58%,#16304f 100%);color:var(--hka-cream);box-shadow:0 24px 58px rgba(7,15,29,.28)}
+.higer-account .hka-guest-side{padding:26px;border-radius:14px;border:1px solid rgba(243,217,139,.28);background:radial-gradient(420px 220px at 90% 0%,rgba(217,161,59,.18),transparent 70%),linear-gradient(165deg,#0b1a30 0%,#10243e 58%,#16304f 100%);color:var(--hka-cream);box-shadow:0 24px 58px rgba(7,15,29,.28)}
 .higer-account .hka-guest-side h2{margin-top:12px;font-size:21px;color:#fff}
 .higer-account .hka-benefit-list{display:grid;gap:12px;margin-top:20px}
-.higer-account .hka-benefit{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;border-radius:16px;border:1px solid rgba(243,217,139,.16);background:rgba(7,15,29,.42)}
-.higer-account .hka-benefit-ico{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(217,161,59,.16);color:var(--hka-gold-300);flex:none}
+.higer-account .hka-benefit{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;border-radius:9px;border:1px solid rgba(243,217,139,.16);background:rgba(7,15,29,.42)}
+.higer-account .hka-benefit-ico{display:grid;place-items:center;width:38px;height:38px;border-radius:7px;background:rgba(217,161,59,.16);color:var(--hka-gold-300);flex:none}
 .higer-account .hka-benefit b{display:block;font-size:13px;font-weight:900;color:#fff}
-.higer-account .hka-benefit small{display:block;margin-top:2px;font-size:11.5px;line-height:1.75;color:rgba(250,247,239,.72)}
+.higer-account .hka-benefit small{display:block;margin-top:2px;font-size:13px;line-height:1.75;color:rgba(250,247,239,.72)}
 .higer-account .hka-track-box{margin-top:18px;padding-top:16px;border-top:1px solid rgba(243,217,139,.16)}
 .higer-account .hka-track-box p{font-size:12px;line-height:1.9;color:rgba(248,234,208,.8)}
 .higer-account .hka-track-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 
 /* ================== حالت واردشده: پنل دو ستونه مشتری ================== */
-.higer-account .hka-portal-grid{display:grid;gap:24px;align-items:start}
+.higer-account .hka-portal-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
 @media(min-width:1024px){.higer-account .hka-portal-grid{grid-template-columns:280px minmax(0,1fr);gap:28px}}
 @media(min-width:1024px){.higer-account .hka-nav-col{position:sticky;top:98px}}
-.higer-account .hka-nav-card{overflow:hidden;border:1px solid var(--hka-line);border-radius:24px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.06)}
+.higer-account .hka-nav-card{overflow:hidden;border:1px solid var(--hka-line);border-radius:13px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.06)}
 .higer-account .hka-menu{padding:10px;display:grid;gap:4px}
-.higer-account .hka-menu a{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:14px;font-size:13px;font-weight:800;color:var(--hka-navy-800);transition:all .18s}
+.higer-account .hka-menu a{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:8px;font-size:13px;font-weight:800;color:var(--hka-navy-800);transition:all .18s}
 .higer-account .hka-menu a .hka-i{color:var(--hka-gold-600)}
 .higer-account .hka-menu a:hover{background:var(--hka-cream);color:var(--hka-navy-900)}
 .higer-account .hka-menu a.is-active{background:var(--hka-navy-900);color:var(--hka-gold-300);box-shadow:0 10px 22px rgba(16,36,62,.18)}
 .higer-account .hka-menu a.is-active .hka-i{color:var(--hka-gold-300)}
-.higer-account .hka-menu a.is-logout{margin-top:4px;border-top:1px solid var(--hka-line);border-radius:0 0 12px 12px;padding-top:13px;color:var(--hka-bad)}
+.higer-account .hka-menu a.is-logout{margin-top:4px;border-top:1px solid var(--hka-line);border-radius:0 0 7px 7px;padding-top:13px;color:var(--hka-bad)}
 .higer-account .hka-menu a.is-logout .hka-i{color:var(--hka-bad)}
-.higer-account .hka-menu-badge{margin-inline-start:auto;min-width:22px;height:22px;padding:0 6px;border-radius:9999px;background:var(--hka-paper);color:var(--hka-navy-900);font-size:11px;font-weight:900;display:inline-grid;place-items:center}
+.higer-account .hka-menu-badge{margin-inline-start:auto;min-width:22px;height:22px;padding:0 6px;border-radius:9999px;background:var(--hka-paper);color:var(--hka-navy-900);font-size:13px;font-weight:900;display:inline-grid;place-items:center}
 .higer-account .hka-menu a.is-active .hka-menu-badge{background:var(--hka-gold-500);color:var(--hka-navy-900)}
 
-.higer-account .hka-support-mini{margin-top:14px;padding:18px;border-radius:22px;background:var(--hka-navy-900);color:var(--hka-cream);border:1px solid rgba(243,217,139,.2)}
+.higer-account .hka-support-mini{margin-top:14px;padding:18px;border-radius:12px;background:var(--hka-navy-900);color:var(--hka-cream);border:1px solid rgba(243,217,139,.2)}
 .higer-account .hka-support-mini b{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--hka-gold-300)}
-.higer-account .hka-support-mini p{margin-top:6px;font-size:11.5px;line-height:1.85;color:rgba(250,247,239,.74)}
+.higer-account .hka-support-mini p{margin-top:6px;font-size:13px;line-height:1.85;color:rgba(250,247,239,.74)}
 .higer-account .hka-support-links{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
-.higer-account .hka-support-links a{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;border:1px solid rgba(243,217,139,.26);font-size:11px;font-weight:800;color:var(--hka-gold-200)}
+.higer-account .hka-support-links a{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:8px;border:1px solid rgba(243,217,139,.26);font-size:13px;font-weight:800;color:var(--hka-gold-200)}
 .higer-account .hka-support-links a:hover{border-color:var(--hka-gold-400);background:rgba(217,161,59,.14)}
 
 /* کارت‌های پیشخوان مشتری */
 .higer-account .hka-kpis{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(min-width:768px){.higer-account .hka-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.higer-account .hka-kpi{padding:18px;border:1px solid var(--hka-line);border-radius:20px;background:#fff;box-shadow:0 12px 30px rgba(16,36,62,.05)}
-.higer-account .hka-kpi-ico{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--hka-paper);color:var(--hka-gold-600)}
+.higer-account .hka-kpi{padding:18px;border:1px solid var(--hka-line);border-radius:11px;background:#fff;box-shadow:0 12px 30px rgba(16,36,62,.05)}
+.higer-account .hka-kpi-ico{display:grid;place-items:center;width:38px;height:38px;border-radius:7px;background:var(--hka-paper);color:var(--hka-gold-600)}
 .higer-account .hka-kpi b{display:block;margin-top:12px;font-size:22px;font-weight:900;color:var(--hka-navy-900)}
-.higer-account .hka-kpi span{display:block;margin-top:2px;font-size:11.5px;font-weight:700;color:var(--hka-navy-600)}
+.higer-account .hka-kpi>span:not(.hka-kpi-ico){display:block;margin-top:2px;font-size:13px;font-weight:700;color:var(--hka-navy-600)}
 
-.higer-account .hka-panel-box{margin-top:20px;padding:22px;border:1px solid var(--hka-line);border-radius:24px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.05)}
+.higer-account .hka-panel-box{margin-top:20px;padding:22px;border:1px solid var(--hka-line);border-radius:13px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.05)}
 @media(min-width:640px){.higer-account .hka-panel-box{padding:26px}}
 .higer-account .hka-panel-box:first-child{margin-top:0}
 .higer-account .hka-box-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--hka-line)}
@@ -601,42 +780,42 @@ if ( ! function_exists( 'higer_account_assets' ) ) {
 
 /* کارت‌های سفارش */
 .higer-account .hka-order-list{display:grid;gap:12px}
-.higer-account .hka-order-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px;border:1px solid var(--hka-line);border-radius:18px;background:#fffdf8;transition:border-color .2s}
+.higer-account .hka-order-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px;border:1px solid var(--hka-line);border-radius:10px;background:#fffdf8;transition:border-color .2s}
 .higer-account .hka-order-row:hover{border-color:rgba(217,161,59,.55)}
 .higer-account .hka-order-id{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .higer-account .hka-order-id b{font-size:14.5px;font-weight:900;color:var(--hka-navy-900)}
 .higer-account .hka-order-date{font-size:12px;color:var(--hka-navy-600);font-weight:700}
-.higer-account .hka-status{display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:900;border:1px solid}
+.higer-account .hka-status{display:inline-flex;align-items:center;padding:3px 10px;border-radius:8px;font-size:13px;font-weight:900;border:1px solid}
 .higer-account .hka-status.is-ok{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}
 .higer-account .hka-status.is-warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}
 .higer-account .hka-status.is-bad{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
 .higer-account .hka-status.is-info{background:#eff6ff;border-color:#93c5fd;color:#1e40af}
 .higer-account .hka-order-meta{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .higer-account .hka-order-total{font-size:14px;font-weight:900;color:var(--hka-navy-900)}
-.higer-account .hka-order-total small{font-size:11.5px;font-weight:700;color:var(--hka-navy-600);margin-left:4px}
+.higer-account .hka-order-total small{font-size:13px;font-weight:700;color:var(--hka-navy-600);margin-left:4px}
 
 /* خلاصه آدرس‌ها و میان‌برها */
 .higer-account .hka-addr-grid{display:grid;gap:14px;margin-top:20px}
 @media(min-width:768px){.higer-account .hka-addr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.higer-account .hka-addr-card{padding:20px;border:1px solid var(--hka-line);border-radius:22px;background:#fff}
+.higer-account .hka-addr-card{padding:20px;border:1px solid var(--hka-line);border-radius:12px;background:#fff}
 .higer-account .hka-addr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .higer-account .hka-addr-head h3{font-size:14.5px;display:flex;align-items:center;gap:7px}
 .higer-account .hka-addr-head h3 .hka-i{color:var(--hka-gold-600)}
 .higer-account .hka-addr-body{font-size:12.5px;line-height:1.95;color:var(--hka-navy-700);font-style:normal}
 
 /* یکسان‌سازی کامل فرم‌ها و جداول بومی زیرصفحه‌های ووکامرس (سفارش، ویرایش آدرس، ویرایش حساب) */
-.higer-account .hka-native table.shop_table{width:100%;border-collapse:collapse;border:1px solid var(--hka-line);border-radius:16px;overflow:hidden;margin-top:12px;font-size:13px}
+.higer-account .hka-native table.shop_table{width:100%;border-collapse:collapse;border:1px solid var(--hka-line);border-radius:9px;overflow:hidden;margin-top:12px;font-size:13px}
 .higer-account .hka-native table.shop_table :is(th,td){padding:12px 14px;border-bottom:1px solid var(--hka-line);text-align:right}
 .higer-account .hka-native table.shop_table thead th{background:var(--hka-paper);font-weight:900;color:var(--hka-navy-900)}
 .higer-account .hka-native .form-row{margin-bottom:14px}
 .higer-account .hka-native .form-row label{display:block;margin-bottom:6px;font-size:12.5px;font-weight:800;color:var(--hka-navy-800)}
-.higer-account .hka-native fieldset{margin-top:20px;padding:18px;border:1px solid var(--hka-line);border-radius:18px;background:var(--hka-cream)}
+.higer-account .hka-native fieldset{margin-top:20px;padding:18px;border:1px solid var(--hka-line);border-radius:10px;background:var(--hka-cream)}
 .higer-account .hka-native fieldset legend{padding:0 10px;font-size:13.5px;font-weight:900;color:var(--hka-navy-900)}
-.higer-account .hka-native :is(button[type="submit"],.button,.woocommerce-Button){display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:9999px;padding:11px 22px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hka-navy-900)!important;font:inherit;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 8px 20px rgba(217,161,59,.3)}
+.higer-account .hka-native :is(button[type="submit"],.button,.woocommerce-Button){display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:8px;padding:11px 22px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hka-navy-900)!important;font:inherit;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 8px 20px rgba(217,161,59,.3)}
 .higer-account .hka-native .woocommerce-Addresses{display:grid;gap:16px}
 @media(min-width:768px){.higer-account .hka-native .woocommerce-Addresses{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.higer-account .hka-native .woocommerce-Address{float:none!important;width:100%!important;padding:18px;border:1px solid var(--hka-line);border-radius:20px;background:var(--hka-cream)}
-.higer-account .hka-native .select2-container .select2-selection--single{height:46px;border:1.5px solid var(--hka-line);border-radius:14px;background:#fffdf6;display:flex;align-items:center;padding-inline:8px}
+.higer-account .hka-native .woocommerce-Address{float:none!important;width:100%!important;padding:18px;border:1px solid var(--hka-line);border-radius:11px;background:var(--hka-cream)}
+.higer-account .hka-native .select2-container .select2-selection--single{height:46px;border:1.5px solid var(--hka-line);border-radius:8px;background:#fffdf6;display:flex;align-items:center;padding-inline:8px}
 .higer-account .hka-native .select2-container--default .select2-selection--single .select2-selection__arrow{height:44px}
 </style>
 
@@ -645,21 +824,6 @@ if ( ! function_exists( 'higer_account_assets' ) ) {
   if (window.__higerAccountInit) return;
   window.__higerAccountInit = true;
 
-  var FONTS = [
-    'https://cdn.jsdelivr.net/gh/saraf-io/iransans-font@master/font-face.css',
-    'https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css'
-  ];
-
-  function addFonts() {
-    var head = document.head || document.documentElement;
-    FONTS.forEach(function (href) {
-      if (document.querySelector('link[href="' + href + '"]')) return;
-      var l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = href;
-      head.appendChild(l);
-    });
-  }
 
   function mount(root) {
     if (root.getAttribute('data-hka-mounted')) return;
@@ -703,12 +867,12 @@ if ( ! function_exists( 'higer_account_assets' ) ) {
         var input = wrap ? wrap.querySelector('input') : null;
         if (!input) return;
         input.type = input.type === 'password' ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', input.type === 'text' ? 'true' : 'false');
       });
     });
   }
 
   function init() {
-    addFonts();
     Array.prototype.forEach.call(document.querySelectorAll('.higer-account'), mount);
   }
 
@@ -725,15 +889,86 @@ if ( ! function_exists( 'higer_account_assets' ) ) {
    بخش ۴ — خروجی HTML و ثبت شورت‌کد [higer_account]
    ============================================================ */
 
+/* شمارش سفارش‌های مشتری بدون واکشی همه‌ی ردیف‌ها.
+   نسخه‌ی قبلی با limit => -1 همه‌ی سفارش‌ها را می‌خواند تا فقط بشمارد؛
+   اینجا فقط COUNT انجام می‌شود و نتیجه یک ساعت کش می‌شود. */
+if ( ! function_exists( 'higer_account_order_stats' ) ) {
+	function higer_account_order_stats( $user_id ) {
+		$user_id = (int) $user_id;
+		$stats   = array(
+			'total'  => 0,
+			'active' => 0,
+			'done'   => 0,
+		);
+
+		if ( $user_id <= 0 || ! function_exists( 'wc_get_orders' ) ) {
+			return $stats;
+		}
+
+		$cache_key = 'higer_order_stats_' . $user_id;
+		$cached    = get_transient( $cache_key );
+
+		if ( is_array( $cached ) && isset( $cached['total'], $cached['active'], $cached['done'] ) ) {
+			return $cached;
+		}
+
+		$count = static function ( $statuses ) use ( $user_id ) {
+			$args = array(
+				'customer_id' => $user_id,
+				'limit'       => 1,
+				'paginate'    => true,
+				'return'      => 'ids',
+			);
+
+			if ( $statuses ) {
+				$args['status'] = $statuses;
+			}
+
+			$result = wc_get_orders( $args );
+
+			return is_object( $result ) && isset( $result->total ) ? (int) $result->total : 0;
+		};
+
+		$stats = array(
+			'total'  => $count( array() ),
+			'active' => $count( array( 'pending', 'processing', 'on-hold' ) ),
+			'done'   => $count( array( 'completed' ) ),
+		);
+
+		set_transient( $cache_key, $stats, HOUR_IN_SECONDS );
+
+		return $stats;
+	}
+}
+
+/* پاک کردن کش آمار با تغییر وضعیت یا ثبت سفارش جدید */
+if ( ! function_exists( 'higer_account_flush_order_stats' ) ) {
+	function higer_account_flush_order_stats( $order_id ) {
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
+
+		if ( ! $order || ! is_callable( array( $order, 'get_customer_id' ) ) ) {
+			return;
+		}
+
+		$customer_id = (int) $order->get_customer_id();
+
+		if ( $customer_id > 0 ) {
+			delete_transient( 'higer_order_stats_' . $customer_id );
+		}
+	}
+	if ( function_exists( 'add_action' ) ) {
+		add_action( 'woocommerce_new_order', 'higer_account_flush_order_stats' );
+		add_action( 'woocommerce_order_status_changed', 'higer_account_flush_order_stats' );
+	}
+}
+
 /* رندر پیشخوان اختصاصی مشتری واردشده */
 if ( ! function_exists( 'higer_account_render_dashboard' ) ) {
 	function higer_account_render_dashboard( $user, $cfg ) {
 		$uid        = (int) $user->ID;
 		$limit      = isset( $cfg['behavior']['recent_orders_count'] ) ? max( 1, (int) $cfg['behavior']['recent_orders_count'] ) : 5;
 		$orders     = function_exists( 'wc_get_orders' ) ? wc_get_orders( array( 'customer_id' => $uid, 'limit' => $limit, 'orderby' => 'date', 'order' => 'DESC' ) ) : array();
-		$all_ids    = function_exists( 'wc_get_orders' ) ? wc_get_orders( array( 'customer_id' => $uid, 'limit' => -1, 'return' => 'ids' ) ) : array();
-		$active_ids = function_exists( 'wc_get_orders' ) ? wc_get_orders( array( 'customer_id' => $uid, 'status' => array( 'pending', 'processing', 'on-hold' ), 'limit' => -1, 'return' => 'ids' ) ) : array();
-		$done_ids   = function_exists( 'wc_get_orders' ) ? wc_get_orders( array( 'customer_id' => $uid, 'status' => array( 'completed' ), 'limit' => -1, 'return' => 'ids' ) ) : array();
+		$stats      = higer_account_order_stats( $uid );
 
 		$ship_city  = get_user_meta( $uid, 'shipping_city', true );
 		if ( ! $ship_city ) {
@@ -771,17 +1006,17 @@ if ( ! function_exists( 'higer_account_render_dashboard' ) ) {
 		<div class="hka-kpis">
 			<div class="hka-kpi">
 				<span class="hka-kpi-ico"><?php echo higer_account_icon( 'package', 18 ); // phpcs:ignore ?></span>
-				<b><?php echo esc_html( higer_account_fa( count( $all_ids ) ) ); ?></b>
+				<b><?php echo esc_html( higer_account_fa( $stats['total'] ) ); ?></b>
 				<span>کل سفارش‌های ثبت‌شده</span>
 			</div>
 			<div class="hka-kpi">
 				<span class="hka-kpi-ico"><?php echo higer_account_icon( 'clock', 18 ); // phpcs:ignore ?></span>
-				<b><?php echo esc_html( higer_account_fa( count( $active_ids ) ) ); ?></b>
+				<b><?php echo esc_html( higer_account_fa( $stats['active'] ) ); ?></b>
 				<span>سفارش در جریان</span>
 			</div>
 			<div class="hka-kpi">
 				<span class="hka-kpi-ico"><?php echo higer_account_icon( 'check', 18 ); // phpcs:ignore ?></span>
-				<b><?php echo esc_html( higer_account_fa( count( $done_ids ) ) ); ?></b>
+				<b><?php echo esc_html( higer_account_fa( $stats['done'] ) ); ?></b>
 				<span>تکمیل و تحویل‌شده</span>
 			</div>
 			<div class="hka-kpi">
@@ -884,7 +1119,7 @@ if ( ! function_exists( 'higer_account_render_dashboard' ) ) {
 					<a class="hka-contact-edit" href="<?php echo esc_url( $edit_url ); ?>"><?php echo higer_account_icon( 'edit', 13 ); // phpcs:ignore ?> ویرایش</a>
 				</div>
 			</div>
-			<p style="margin-top:12px;font-size:11.5px;line-height:1.9;color:var(--hka-navy-600)">
+			<p style="margin-top:12px;font-size:13px;line-height:1.9;color:var(--hka-navy-600)">
 				شماره همراه ثبت‌شده، شناسه اصلی حساب شماست و برای ورود بعدی استفاده می‌شود. برای هماهنگی زمان ارسال، این شماره همیشه به‌روز نگه داشته شود.
 			</p>
 		</div>
@@ -941,9 +1176,10 @@ if ( ! function_exists( 'higer_account_render' ) ) {
 	<?php if ( ! $logged_in ) :
 		$guest        = $cfg['guest'];
 		$reg_enabled  = 'yes' === get_option( 'woocommerce_enable_myaccount_registration' );
+		$tab_hint     = isset( $_GET['hka'] ) ? sanitize_key( wp_unslash( $_GET['hka'] ) ) : ''; // پس از خطا به همین تب برمی‌گردیم
 		$gen_username = 'no' !== get_option( 'woocommerce_registration_generate_username' );
 		$gen_password = 'yes' === get_option( 'woocommerce_registration_generate_password' );
-		$active_tab   = ( $reg_enabled && isset( $_POST['register'] ) ) ? 'register' : 'login'; // phpcs:ignore WordPress.Security.NonceVerification
+		$active_tab   = ( $reg_enabled && ( isset( $_POST['register'] ) || 'register' === $tab_hint ) ) ? 'register' : 'login'; // phpcs:ignore WordPress.Security.NonceVerification
 		?>
 		<!-- ===== سربرگ حالت ورود / بازیابی رمز ===== -->
 		<section class="hka-hero">
@@ -1003,13 +1239,13 @@ if ( ! function_exists( 'higer_account_render' ) ) {
 									<?php do_action( 'woocommerce_login_form_start' ); ?>
 									<div class="hka-field">
 										<label for="hka-username">شماره همراه، نام کاربری یا ایمیل <i>*</i></label>
-										<input type="tel" name="username" id="hka-username" dir="ltr" inputmode="tel" autocomplete="username" placeholder="091111186485" value="<?php echo ! empty( $_POST['username'] ) ? esc_attr( wp_unslash( $_POST['username'] ) ) : ''; // phpcs:ignore ?>" required>
+										<input type="tel" name="username" id="hka-username" dir="ltr" inputmode="tel" autocomplete="username" placeholder="09123456789" value="<?php echo ! empty( $_POST['username'] ) ? esc_attr( wp_unslash( $_POST['username'] ) ) : ''; // phpcs:ignore ?>" required>
 									</div>
 									<div class="hka-field">
 										<label for="hka-password">رمز عبور <i>*</i></label>
 										<div class="hka-pass-wrap">
 											<input type="password" name="password" id="hka-password" autocomplete="current-password" required>
-											<button type="button" class="hka-eye-btn" data-hka-eye aria-label="نمایش یا مخفی کردن رمز عبور"><?php echo higer_account_icon( 'eye', 17 ); // phpcs:ignore ?></button>
+											<button type="button" class="hka-eye-btn" data-hka-eye aria-pressed="false" aria-label="نمایش رمز عبور"><?php echo higer_account_icon( 'eye', 17 ); // phpcs:ignore ?></button>
 										</div>
 									</div>
 
@@ -1040,21 +1276,15 @@ if ( ! function_exists( 'higer_account_render' ) ) {
 
 									<div class="hka-field">
 										<label for="hka-mobile">شماره همراه <i>*</i></label>
-										<input type="tel" name="hka_mobile" id="hka-mobile" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="091111186485" value="<?php echo ! empty( $_POST['hka_mobile'] ) ? esc_attr( wp_unslash( $_POST['hka_mobile'] ) ) : ''; // phpcs:ignore ?>" required>
+										<input type="tel" name="hka_mobile" id="hka-mobile" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="09123456789" value="<?php echo ! empty( $_POST['hka_mobile'] ) ? esc_attr( wp_unslash( $_POST['hka_mobile'] ) ) : ''; // phpcs:ignore ?>" required>
 									</div>
 
-									<?php if ( ! $gen_username ) : ?>
-									<div class="hka-field">
-										<label for="hka-reg-username">نام کاربری دلخواه <i>*</i></label>
-										<input type="text" name="username" id="hka-reg-username" autocomplete="username" value="<?php echo ! empty( $_POST['username'] ) ? esc_attr( wp_unslash( $_POST['username'] ) ) : ''; // phpcs:ignore ?>" required>
-									</div>
-									<?php endif; ?>
 
 									<div class="hka-field<?php echo ! empty( $cfg['registration']['email_required'] ) ? '' : ' hka-field-optional'; ?>">
 										<label for="hka-reg-email">
 											نشانی ایمیل <?php echo ! empty( $cfg['registration']['email_required'] ) ? '<i>*</i>' : '<small class="hka-opt-tag">اختیاری</small>'; ?>
 										</label>
-										<input type="email" name="hka_email" id="hka-reg-email" dir="ltr" autocomplete="email" value="<?php echo ! empty( $_POST['hka_email'] ) ? esc_attr( wp_unslash( $_POST['hka_email'] ) ) : ''; // phpcs:ignore ?>">
+										<input type="email" name="hka_email" id="hka-reg-email" dir="ltr" autocomplete="email" required value="<?php echo ! empty( $_POST['hka_email'] ) ? esc_attr( wp_unslash( $_POST['hka_email'] ) ) : ''; // phpcs:ignore ?>">
 									</div>
 
 									<div class="hka-field-row">
@@ -1073,7 +1303,7 @@ if ( ! function_exists( 'higer_account_render' ) ) {
 										<label for="hka-reg-password">انتخاب رمز عبور <i>*</i></label>
 										<div class="hka-pass-wrap">
 											<input type="password" name="password" id="hka-reg-password" autocomplete="new-password" required>
-											<button type="button" class="hka-eye-btn" data-hka-eye aria-label="نمایش یا مخفی کردن رمز عبور"><?php echo higer_account_icon( 'eye', 17 ); // phpcs:ignore ?></button>
+											<button type="button" class="hka-eye-btn" data-hka-eye aria-pressed="false" aria-label="نمایش رمز عبور"><?php echo higer_account_icon( 'eye', 17 ); // phpcs:ignore ?></button>
 										</div>
 									</div>
 									<?php else : ?>
@@ -1135,8 +1365,7 @@ if ( ! function_exists( 'higer_account_render' ) ) {
 		$phone_meta    = get_user_meta( $user->ID, 'billing_phone', true );
 		$endpoint      = higer_account_current_endpoint();
 		$menu_items    = function_exists( 'wc_get_account_menu_items' ) ? wc_get_account_menu_items() : array();
-		$order_ids_all = function_exists( 'wc_get_orders' ) ? wc_get_orders( array( 'customer_id' => (int) $user->ID, 'limit' => -1, 'return' => 'ids' ) ) : array();
-		$order_total_c = count( $order_ids_all );
+		$order_total_c = higer_account_order_stats( (int) $user->ID )['total'];
 		$logout_url    = function_exists( 'wc_logout_url' ) ? wc_logout_url() : wp_logout_url( $acct_url );
 		$ep_label      = isset( $menu_items[ $endpoint ] ) ? $menu_items[ $endpoint ] : ( 'view-order' === $endpoint ? 'جزئیات فاکتور سفارش' : '' );
 		?>
@@ -1264,16 +1493,16 @@ if ( ! function_exists( 'higer_account_add_phone_to_edit_account' ) ) {
 		$billing_email = get_user_meta( $user_id, 'billing_email', true );
 		?>
 		<div class="hka-native" style="margin-top:6px">
-			<fieldset style="border:1px solid var(--hka-line);border-radius:18px;padding:18px;background:var(--hka-cream)">
+			<fieldset style="border:1px solid var(--hka-line);border-radius:10px;padding:18px;background:var(--hka-cream)">
 				<legend style="padding:0 10px;font-size:13.5px;font-weight:900;color:var(--hka-navy-900)">اطلاعات تماس هیگر</legend>
 				<div class="form-row" style="margin-bottom:14px">
 					<label for="hka-edit-phone" style="display:block;margin-bottom:6px;font-size:12.5px;font-weight:800;color:var(--hka-navy-800)">
 						شماره همراه حساب (شناسه ورود) <span style="color:var(--hka-gold-600)">*</span>
 					</label>
 					<input type="tel" name="hka_edit_phone" id="hka-edit-phone" dir="ltr" inputmode="tel"
-						style="width:100%;border:1.5px solid var(--hka-line);border-radius:14px;padding:12px 14px;background:#fffdf6;font:inherit;font-size:13.5px;font-weight:700;outline:none"
+						style="width:100%;border:1.5px solid var(--hka-line);border-radius:8px;padding:12px 14px;background:#fffdf6;font:inherit;font-size:13.5px;font-weight:700;outline:none"
 						value="<?php echo esc_attr( higer_account_fa( $phone ) ); ?>">
-					<small style="display:block;margin-top:5px;font-size:11px;color:var(--hka-navy-600)">
+					<small style="display:block;margin-top:5px;font-size:13px;color:var(--hka-navy-600)">
 						این شماره، شناسه اصلی ورود شماست و تغییر آن برای دریافت اطلاعیه‌های سفارش ضروری است.
 					</small>
 				</div>
@@ -1283,7 +1512,7 @@ if ( ! function_exists( 'higer_account_add_phone_to_edit_account' ) ) {
 							نشانی ایمیل برای رسید سفارش
 						</label>
 						<input type="email" name="hka_edit_billing_email" id="hka-edit-billing-email" dir="ltr"
-							style="width:100%;border:1.5px solid var(--hka-line);border-radius:14px;padding:12px 14px;background:#fffdf6;font:inherit;font-size:13.5px;font-weight:700;outline:none"
+							style="width:100%;border:1.5px solid var(--hka-line);border-radius:8px;padding:12px 14px;background:#fffdf6;font:inherit;font-size:13.5px;font-weight:700;outline:none"
 							value="<?php echo esc_attr( $billing_email ); ?>">
 					</div>
 				<?php endif; ?>
