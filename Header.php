@@ -27,6 +27,339 @@
 defined( 'ABSPATH' ) || exit;
 
 /* ============================================================
+   بخش ۰ — هسته‌ی مشترک هیگر (نسخه ۲٫۰)
+   ============================================================
+   این بخش تنها منبع حقیقت برای موارد زیر است و بقیه‌ی اسنیپت‌های هیگر
+   (Account، Cart، Contact Us، Shop و…) از همین‌جا استفاده می‌کنند:
+
+     • اطلاعات تماس فروشگاه (شماره، لینک واتساپ و تلگرام)
+     • تبدیل ارقام فارسی و عربی به لاتین
+     • نرمال‌سازی شماره همراه ایران به قالب یکتای 09xxxxxxxxx
+     • IP واقعی کاربر (پشت CDN هم درست کار می‌کند)
+     • محدودکننده‌ی نرخ برای ورود، ثبت‌نام و فرم تماس
+     • توکن امضاشده‌ی فرم (جایگزین timestamp خام که با حذف فیلد دور زده می‌شد)
+     • بارگذاری فونت در <head> به‌جای تزریق با جاوااسکریپت از CDN
+
+   ─── نکته‌ی نصب ───
+   این اسنیپت (Header.php) روی همه‌ی صفحات فعال است. در WPCode برای همین
+   اسنیپت Priority را روی 1 بگذارید تا توابع زیر پیش از بقیه‌ی اسنیپت‌ها
+   در دسترس باشند. بقیه‌ی اسنیپت‌ها به همین توابع وابسته‌اند.
+
+   ─── فونت محلی (پیشنهادی) ───
+   ۱. فایل Vazirmatn را در مسیر زیر آپلود کنید:
+        wp-content/uploads/higer-assets/fonts/vazirmatn.css
+        wp-content/uploads/higer-assets/fonts/vazirmatn-variable.woff2
+   ۲. داخل vazirmatn.css نام خانواده را «Vazirmatn» بگذارید:
+        @font-face{font-family:"Vazirmatn";src:url("vazirmatn-variable.woff2") format("woff2");
+        font-weight:100 900;font-style:normal;font-display:swap}
+   تا وقتی فایل محلی نباشد، همان فایل CDN اما این‌بار در <head> و بدون
+   جاوااسکریپت بارگذاری می‌شود (نه با eval و نه با تأخیر بعد از رندر).
+   ============================================================ */
+
+if ( ! function_exists( 'higer_core_store' ) ) {
+	/**
+	 * اطلاعات تماس فروشگاه. تنها جایی که شماره هرگز تکرار نمی‌شود.
+	 *
+	 * @param string|null $key کلید دلخواه؛ null یعنی کل آرایه.
+	 * @return mixed
+	 */
+	function higer_core_store( $key = null ) {
+		static $store = null;
+
+		if ( null === $store ) {
+			$mobile = '989111186485';
+			$store  = array(
+				'mobile'   => $mobile,
+				'tel'      => 'tel:+' . $mobile,
+				'phone'    => '۰۹۱۱۱۸۶۴۸۵',
+				'whatsapp' => 'https://wa.me/' . $mobile,
+				'telegram' => 'https://t.me/+' . $mobile,
+			);
+		}
+
+		if ( null === $key ) {
+			return $store;
+		}
+
+		return isset( $store[ $key ] ) ? $store[ $key ] : '';
+	}
+}
+
+if ( ! function_exists( 'higer_core_digits_to_en' ) ) {
+	/**
+	 * ارقام فارسی و عربی را به لاتین تبدیل می‌کند.
+	 *
+	 * @param mixed $text متن ورودی.
+	 * @return string
+	 */
+	function higer_core_digits_to_en( $text ) {
+		static $map = null;
+
+		if ( null === $map ) {
+			$map = array(
+				'۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+				'۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+				'٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+				'٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+			);
+		}
+
+		return is_scalar( $text ) ? strtr( (string) $text, $map ) : '';
+	}
+}
+
+if ( ! function_exists( 'higer_core_digits_to_fa' ) ) {
+	/**
+	 * ارقام لاتین را به فارسی تبدیل می‌کند.
+	 *
+	 * @param mixed $text متن ورودی.
+	 * @return string
+	 */
+	function higer_core_digits_to_fa( $text ) {
+		static $map = array(
+			'0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
+			'5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
+		);
+
+		return is_scalar( $text ) ? strtr( (string) $text, $map ) : '';
+	}
+}
+
+if ( ! function_exists( 'higer_core_normalize_mobile' ) ) {
+	/**
+	 * شماره همراه ایران را به قالب یکتای 09xxxxxxxxx تبدیل می‌کند.
+	 * ورودی نامعتبر رشته‌ی خالی برمی‌گرداند (نسخه‌ی قبلی هر عددی را می‌پذیرفت).
+	 *
+	 * @param mixed $raw ورودی کاربر: ۰۹۱۲…، +۹۸۹۱۲…، 0098912… یا 912…
+	 * @return string
+	 */
+	function higer_core_normalize_mobile( $raw ) {
+		$digits = preg_replace( '/\D+/', '', higer_core_digits_to_en( $raw ) );
+
+		if ( ! is_string( $digits ) || '' === $digits ) {
+			return '';
+		}
+
+		if ( 0 === strpos( $digits, '0098' ) ) {
+			$digits = substr( $digits, 4 );
+		} elseif ( 12 === strlen( $digits ) && 0 === strpos( $digits, '98' ) ) {
+			$digits = substr( $digits, 2 );
+		} elseif ( 11 === strlen( $digits ) && '0' === $digits[0] ) {
+			$digits = substr( $digits, 1 );
+		}
+
+		return preg_match( '/^9\d{9}$/', $digits ) ? '0' . $digits : '';
+	}
+}
+
+if ( ! function_exists( 'higer_core_mobile_variants' ) ) {
+	/**
+	 * همه‌ی قالب‌هایی که یک شماره ممکن است قبلاً با آن ذخیره شده باشد
+	 * (برای سازگاری با حساب‌های قدیمی که 9xxxxxxxxx ذخیره شده‌اند).
+	 *
+	 * @param mixed $mobile شماره همراه.
+	 * @return string[]
+	 */
+	function higer_core_mobile_variants( $mobile ) {
+		$mobile = higer_core_normalize_mobile( $mobile );
+
+		if ( '' === $mobile ) {
+			return array();
+		}
+
+		$bare = substr( $mobile, 1 );
+
+		return array( $mobile, $bare, '98' . $bare, '+98' . $bare );
+	}
+}
+
+if ( ! function_exists( 'higer_core_client_ip' ) ) {
+	/**
+	 * IP واقعی کاربر را برمی‌گرداند.
+	 *
+	 * اگر سایت پشت CDN است، REMOTE_ADDR نشانی خود CDN است و همه‌ی کاربران
+	 * یکی دیده می‌شوند (محدودیت نرخ همه را قفل می‌کند). در آن حالت فقط
+	 * سربرگ مورد اعتماد را معرفی کنید:
+	 *
+	 *   add_filter( 'higer_trusted_ip_header', function () { return 'HTTP_CF_CONNECTING_IP'; } ); // Cloudflare
+	 *   add_filter( 'higer_trusted_ip_header', function () { return 'HTTP_AR_REAL_IP'; } );       // ArvanCloud
+	 *
+	 * @return string
+	 */
+	function higer_core_client_ip() {
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$header = (string) apply_filters( 'higer_trusted_ip_header', '' );
+
+		if ( '' !== $header && ! empty( $_SERVER[ $header ] ) ) {
+			$forwarded = sanitize_text_field( wp_unslash( $_SERVER[ $header ] ) );
+			$parts     = explode( ',', $forwarded );
+			$candidate = trim( $parts[0] );
+
+			if ( filter_var( $candidate, FILTER_VALIDATE_IP ) ) {
+				return $candidate;
+			}
+		}
+
+		return filter_var( $remote, FILTER_VALIDATE_IP ) ? $remote : '0.0.0.0';
+	}
+}
+
+if ( ! function_exists( 'higer_core_rl_count' ) ) {
+	/**
+	 * تعداد ضربه‌های ثبت‌شده در پنجره‌ی فعلی یک سطل.
+	 *
+	 * @param string $bucket نام سطل (مثلاً login_ip|1.2.3.4).
+	 * @return int
+	 */
+	function higer_core_rl_count( $bucket ) {
+		$data = get_transient( 'higer_rl_' . md5( (string) $bucket ) );
+
+		if ( ! is_array( $data ) || ! isset( $data['count'], $data['reset'] ) || (int) $data['reset'] <= time() ) {
+			return 0;
+		}
+
+		return (int) $data['count'];
+	}
+}
+
+if ( ! function_exists( 'higer_core_rl_hit' ) ) {
+	/**
+	 * یک ضربه در سطل ثبت می‌کند و شمار جدید را برمی‌گرداند (پنجره‌ی ثابت).
+	 *
+	 * @param string $bucket نام سطل.
+	 * @param int    $window طول پنجره به ثانیه.
+	 * @return int
+	 */
+	function higer_core_rl_hit( $bucket, $window ) {
+		$key  = 'higer_rl_' . md5( (string) $bucket );
+		$now  = time();
+		$data = get_transient( $key );
+
+		if ( ! is_array( $data ) || ! isset( $data['count'], $data['reset'] ) || (int) $data['reset'] <= $now ) {
+			$data = array(
+				'count' => 0,
+				'reset' => $now + max( 1, (int) $window ),
+			);
+		}
+
+		$data['count'] = (int) $data['count'] + 1;
+		set_transient( $key, $data, max( 1, (int) $data['reset'] - $now ) );
+
+		return $data['count'];
+	}
+}
+
+if ( ! function_exists( 'higer_core_rl_clear' ) ) {
+	/**
+	 * سطل را خالی می‌کند (مثلاً بعد از ورود موفق).
+	 *
+	 * @param string $bucket نام سطل.
+	 * @return void
+	 */
+	function higer_core_rl_clear( $bucket ) {
+		delete_transient( 'higer_rl_' . md5( (string) $bucket ) );
+	}
+}
+
+if ( ! function_exists( 'higer_core_form_token' ) ) {
+	/**
+	 * توکن «زمان صدور + امضای HMAC» می‌سازد. کاربر نمی‌تواند زمان را جعل یا حذف کند.
+	 *
+	 * @param string $action نام عملیات (مثلاً higer_contact).
+	 * @return string
+	 */
+	function higer_core_form_token( $action ) {
+		$issued = time();
+
+		return $issued . '.' . hash_hmac( 'sha256', $action . '|' . $issued, wp_salt( 'nonce' ) );
+	}
+}
+
+if ( ! function_exists( 'higer_core_verify_form_token' ) ) {
+	/**
+	 * توکن فرم را اعتبارسنجی می‌کند.
+	 *
+	 * @param mixed  $token   توکن دریافتی.
+	 * @param string $action  نام عملیات.
+	 * @param int    $min_age حداقل سن به ثانیه (تله‌ی زمانی ربات‌ها).
+	 * @param int    $max_age حداکثر سن به ثانیه.
+	 * @return bool
+	 */
+	function higer_core_verify_form_token( $token, $action, $min_age = 3, $max_age = 7200 ) {
+		if ( ! is_string( $token ) ) {
+			return false;
+		}
+
+		$parts = explode( '.', $token, 2 );
+
+		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) ) {
+			return false;
+		}
+
+		$issued   = (int) $parts[0];
+		$expected = hash_hmac( 'sha256', $action . '|' . $issued, wp_salt( 'nonce' ) );
+
+		if ( ! hash_equals( $expected, $parts[1] ) ) {
+			return false;
+		}
+
+		$age = time() - $issued;
+
+		return $age >= (int) $min_age && $age <= (int) $max_age;
+	}
+}
+
+if ( ! function_exists( 'higer_core_fonts' ) ) {
+	/**
+	 * فونت را در <head> بارگذاری می‌کند: اول فایل محلی، وگرنه فایل CDN
+	 * (بدون تزریق با جاوااسکریپت و بدون تأخیر بعد از رندر).
+	 *
+	 * @return void
+	 */
+	function higer_core_fonts() {
+		$uploads   = wp_get_upload_dir();
+		$local_css = trailingslashit( $uploads['basedir'] ) . 'higer-assets/fonts/vazirmatn.css';
+		$local_url = trailingslashit( $uploads['baseurl'] ) . 'higer-assets/fonts/vazirmatn.css';
+
+		if ( is_readable( $local_css ) ) {
+			wp_enqueue_style( 'higer-fonts', $local_url, array(), '2.0' );
+			return;
+		}
+
+		wp_enqueue_style(
+			'higer-fonts',
+			'https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css',
+			array(),
+			'33.003'
+		);
+	}
+	add_action( 'wp_enqueue_scripts', 'higer_core_fonts', 5 );
+}
+
+if ( ! function_exists( 'higer_core_preload_font' ) ) {
+	/**
+	 * فایل فونت محلی را preload می‌کند تا متن بدون پرش نمایش داده شود.
+	 *
+	 * @return void
+	 */
+	function higer_core_preload_font() {
+		$uploads   = wp_get_upload_dir();
+		$local_css = trailingslashit( $uploads['basedir'] ) . 'higer-assets/fonts/vazirmatn.css';
+		$local_url = trailingslashit( $uploads['baseurl'] ) . 'higer-assets/fonts/vazirmatn.css';
+
+		if ( ! is_readable( $local_css ) ) {
+			return;
+		}
+
+		printf(
+			'<link rel="preload" href="%s" as="style" onload="this.rel=\'stylesheet\'">' . "\n",
+			esc_url( $local_url )
+		);
+	}
+	add_action( 'wp_head', 'higer_core_preload_font', 1 );
+}
+
+/* ============================================================
    بخش ۱ — تنظیمات (فقط اینجا را ویرایش کنید)
    ============================================================ */
 
@@ -133,19 +466,15 @@ function higer_header_config() {
 				'sub'   => 'پوشش محافظ سطح تشک در ۸ سایز استاندارد',
 				'url'   => rtrim( $home, '/' ) . '/?s=' . rawurlencode( 'محافظ تشک' ) . '&post_type=product',
 			),
-			array(
-				'title' => 'همه محصولات جانبی',
-				'sub'   => 'مشاهده کامل مجموعه کالای خواب مکمل',
-				'url'   => rtrim( $home, '/' ) . '/product-category/accessories/',
-			),
+
 		),
 
 		/* --- پیام‌رسان‌ها و شبکه‌های اجتماعی (پایین منوی کشویی موبایل) ---
 		   واتساپ: wa.me/شماره با کد کشور (بدون صفر و +) | تلگرام: t.me/+شماره یا t.me/نام‌کاربری
 		   برای پنهان‌کردن هر مورد، مقدار url آن را خالی بگذارید. */
 		'socials' => array(
-			array( 'key' => 'whatsapp',  'label' => 'واتساپ',     'url' => 'https://wa.me/989111186485?text=' . rawurlencode( 'سلام، از سایت تشک هیگر پیام می‌دهم.' ) ),
-			array( 'key' => 'telegram',  'label' => 'تلگرام',     'url' => 'https://t.me/+989111186485' ),
+			array( 'key' => 'whatsapp',  'label' => 'واتساپ',     'url' => higer_core_store( 'whatsapp' ) . '?text=' . rawurlencode( 'سلام، از سایت تشک هیگر پیام می‌دهم.' ) ),
+			array( 'key' => 'telegram',  'label' => 'تلگرام',     'url' => higer_core_store( 'telegram' ) ),
 			array( 'key' => 'instagram', 'label' => 'اینستاگرام', 'url' => 'https://www.instagram.com/higer.mattress/' ),
 		),
 	);
@@ -340,6 +669,76 @@ if ( ! function_exists( 'higer_header_cart_fragments' ) ) {
 	}
 }
 
+/* فهرست سبک کاتالوگ برای جست‌وجوی زنده‌ی هدر.
+   keys = واژه‌های «نام مدل» (نام، نامک، کد و توضیح کوتاه)؛ پیش‌بینی از روی همین‌هاست.
+   blob = دسته‌ها و ویژگی‌ها؛ فقط وقتی به کار می‌آید که هیچ نامی با عبارت جور نباشد.
+   کلید کش به نسخه‌ی محصولات ووکامرس وابسته است؛ با ویرایش هر محصول تازه می‌شود. */
+if ( ! function_exists( 'higer_header_search_index' ) ) {
+	function higer_header_search_index() {
+		if ( ! function_exists( 'wc_get_products' ) ) {
+			return array();
+		}
+		$version   = class_exists( 'WC_Cache_Helper' ) ? WC_Cache_Helper::get_transient_version( 'product' ) : '';
+		$cache_key = 'higer_hsearch_' . md5( '3|' . $version );
+		$cached    = get_transient( $cache_key );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		$out   = array();
+		$items = wc_get_products(
+			array(
+				'status'     => 'publish',
+				'limit'      => 120,
+				'visibility' => 'catalog',
+				'orderby'    => 'menu_order',
+				'order'      => 'ASC',
+			)
+		);
+		foreach ( $items as $item ) {
+			$image_id = (int) $item->get_image_id();
+			$image    = $image_id ? wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : '';
+			$price    = $item->is_type( 'variable' ) ? (float) $item->get_variation_price( 'min', true ) : (float) wc_get_price_to_display( $item );
+
+			/* توضیح کوتاه معمولاً نام فارسی مدل است (مثلاً «تشک هیگر مدل هلسا»). متن‌های بلند نام نیستند. */
+			$short    = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $item->get_short_description() ) ) );
+			$short_ok = '' !== $short && ( function_exists( 'mb_strlen' ) ? mb_strlen( $short, 'UTF-8' ) : strlen( $short ) ) <= 60;
+
+			$cats = array();
+			foreach ( (array) $item->get_category_ids() as $cid ) {
+				$term = get_term( (int) $cid, 'product_cat' );
+				if ( $term && ! is_wp_error( $term ) && 'uncategorized' !== $term->slug ) {
+					$cats[] = $term->name;
+				}
+			}
+			$extra = $cats;
+			foreach ( (array) $item->get_attributes() as $attribute ) {
+				if ( ! is_object( $attribute ) || ! $attribute->is_taxonomy() ) {
+					continue;
+				}
+				foreach ( (array) $attribute->get_terms() as $term ) {
+					if ( is_object( $term ) && ! empty( $term->slug ) ) {
+						$extra[] = $term->slug . ' ' . $term->name;
+					}
+				}
+			}
+
+			$out[] = array(
+				'name'     => (string) $item->get_name(),
+				'label'    => $short_ok ? $short : '',
+				'url'      => (string) $item->get_permalink(),
+				'image'    => $image ? (string) $image : '',
+				'category' => $cats ? $cats[0] : '',
+				'price'    => $price > 0 ? $price : 0,
+				'keys'     => trim( implode( ' ', array( $item->get_name(), urldecode( (string) $item->get_slug() ), (string) $item->get_sku(), $short_ok ? $short : '' ) ) ),
+				'blob'     => implode( ' ', $extra ),
+			);
+		}
+		set_transient( $cache_key, $out, 12 * HOUR_IN_SECONDS );
+		return $out;
+	}
+}
+
 /* ============================================================
    بخش ۳ — استایل و اسکریپت لوکس هدر (فقط یک‌بار چاپ می‌شود)
    ============================================================ */
@@ -354,7 +753,8 @@ if ( ! function_exists( 'higer_header_assets' ) ) {
 		$threshold = isset( $cfg['behavior']['scroll_threshold'] ) ? (int) $cfg['behavior']['scroll_threshold'] : 30;
 		$bp        = isset( $cfg['behavior']['overlay_breakpoint'] ) ? (int) $cfg['behavior']['overlay_breakpoint'] : 768;
 		$open_add  = ! empty( $cfg['behavior']['open_cart_on_add'] ) ? 'true' : 'false';
-		$api_base  = function_exists( 'rest_url' ) ? rest_url( 'wc/store/v1/products' ) : '/wp-json/wc/store/v1/products';
+		$search_index = function_exists( 'higer_header_search_index' ) ? higer_header_search_index() : array();
+		$api_base     = function_exists( 'rest_url' ) ? rest_url( 'wc/store/v1/products' ) : '/wp-json/wc/store/v1/products';
 
 		ob_start();
 		?>
@@ -597,7 +997,7 @@ html, body { overflow-x: clip !important; }
 .higer-header .hh-crest-mark {
   width: 42px;
   height: 42px;
-  border-radius: 12px;
+  border-radius: 7px;
   border: 1px solid rgba(243, 217, 139, 0.42);
   background: radial-gradient(circle at 30% 25%, rgba(236, 196, 112, 0.28), rgba(13, 19, 46, 0.7));
   display: grid;
@@ -723,7 +1123,7 @@ html, body { overflow-x: clip !important; }
   max-width: 980px;
   margin-inline: auto;
   padding: 22px;
-  border-radius: 24px;
+  border-radius: 13px;
   border: 1px solid rgba(243, 217, 139, 0.24);
   background:
     radial-gradient(640px 280px at 92% 0%, rgba(217, 161, 59, 0.13), transparent 65%),
@@ -789,7 +1189,7 @@ html, body { overflow-x: clip !important; }
   justify-content: space-between;
   gap: 8px;
   padding: 13px 14px;
-  border-radius: 16px;
+  border-radius: 9px;
   border: 1px solid rgba(243, 217, 139, 0.12);
   background: rgba(7, 15, 29, 0.46);
   white-space: normal !important;
@@ -853,7 +1253,7 @@ html, body { overflow-x: clip !important; }
 .higer-header a.hh-side-item {
   display: block;
   padding: 10px 12px;
-  border-radius: 13px;
+  border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.06);
   background: rgba(255, 255, 255, 0.025);
   white-space: normal !important;
@@ -881,7 +1281,7 @@ html, body { overflow-x: clip !important; }
 .higer-header .hh-mega-concierge {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 10px;
   padding: 18px 16px;
   border: 1px solid rgba(217, 161, 59, 0.38);
   background:
@@ -899,7 +1299,7 @@ html, body { overflow-x: clip !important; }
   gap: 5px;
   align-self: flex-start;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.35);
   background: rgba(217, 161, 59, 0.14);
   font-size: 10px;
@@ -935,7 +1335,7 @@ html, body { overflow-x: clip !important; }
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 8px;
   color: rgba(250, 247, 239, 0.88);
   transition: color 0.2s, background-color 0.2s;
 }
@@ -974,7 +1374,7 @@ html, body { overflow-x: clip !important; }
   align-items: center;
   gap: 3px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.2);
   background: rgba(7, 15, 29, 0.38);
 }
@@ -1003,7 +1403,7 @@ html, body { overflow-x: clip !important; }
 .higer-header button.hh-cart-pill {
   height: 34px;
   padding: 0 10px 0 8px;
-  border-radius: 999px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1058,7 +1458,8 @@ html, body { overflow-x: clip !important; }
   position: fixed;
   top: 0;
   bottom: 0;
-  width: min(400px, 90vw);
+  box-sizing: border-box;
+  width: min(400px, 80vw); /* منو و سبد: بخشی از صفحه برای بستن پنل در دسترس می‌ماند. */
   z-index: 10020;
   display: flex;
   flex-direction: column;
@@ -1090,13 +1491,39 @@ html, body { overflow-x: clip !important; }
   touch-action: none;
   flex-shrink: 0;
 }
-.hh-drawer-logo {
-  height: 44px;
-  width: auto;
-  max-width: 164px;
-  object-fit: contain;
-  display: block;
+/* The off-canvas panel is moved to body. Bound its brand link and image
+   here, not via .higer-header; WooCommerce applies height:auto to shop images. */
+#hh-mob-drawer > .hh-drawer-head { gap: 12px; }
+#hh-mob-drawer > .hh-drawer-head > .hh-drawer-brand {
+  display: flex;
+  align-items: center;
+  flex: 0 1 120px;
+  box-sizing: border-box;
+  width: 120px;
+  max-width: calc(100% - 56px);
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  line-height: 0;
+  overflow: hidden;
 }
+#hh-mob-drawer .hh-drawer-brand > img.hh-drawer-logo {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 40px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  object-fit: contain;
+  object-position: right center;
+}
+#hh-mob-drawer > .hh-drawer-head > .hh-close-btn { flex: 0 0 44px; width: 44px; height: 44px; }
 .hh-drawer-title {
   display: flex;
   align-items: center;
@@ -1132,7 +1559,7 @@ html, body { overflow-x: clip !important; }
   justify-content: center;
   gap: 8px;
   padding: 12px 20px;
-  border-radius: 999px;
+  border-radius: 8px;
   background: linear-gradient(180deg, #ecc470 0%, #d9a13b 55%, #c8892a 100%);
   color: #10243e !important;
   font-size: 12.5px;
@@ -1147,7 +1574,7 @@ html, body { overflow-x: clip !important; }
   justify-content: center;
   gap: 8px;
   padding: 11px 18px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.34);
   color: #f3d98b !important;
   font-size: 12px;
@@ -1196,14 +1623,14 @@ html, body { overflow-x: clip !important; }
   align-items: center;
   gap: 12px;
   padding: 11px;
-  border-radius: 16px;
+  border-radius: 9px;
   border: 1px solid rgba(243, 217, 139, 0.14);
   background: rgba(7, 15, 29, 0.48);
 }
 .hh-cart-thumb {
   width: 60px;
   height: 60px;
-  border-radius: 12px;
+  border-radius: 7px;
   overflow: hidden;
   background: #183250;
   border: 1px solid rgba(243, 217, 139, 0.15);
@@ -1276,7 +1703,7 @@ html, body { overflow-x: clip !important; }
   justify-content: space-between;
   width: 100%;
   padding: 13px 14px;
-  border-radius: 14px;
+  border-radius: 8px;
   font-size: 13.5px;
   font-weight: 800;
   color: rgba(250, 247, 239, 0.9);
@@ -1310,7 +1737,7 @@ html, body { overflow-x: clip !important; }
   align-items: center;
   justify-content: space-between;
   padding: 9px 10px;
-  border-radius: 10px;
+  border-radius: 6px;
   font-size: 12.5px;
   font-weight: 700;
   color: rgba(250, 247, 239, 0.8);
@@ -1364,6 +1791,26 @@ html, body { overflow-x: clip !important; }
 }
 .hh-drawer a.hh-social-dot svg { display: block; }
 
+/* محتوای پنل‌های باریک، بدون بریدن قیمت یا کوچک‌کردن هدف‌های لمسی. */
+@media (max-width: 499px) {
+  #hh-cart-drawer .hh-cart-list { padding-inline: 12px; }
+  #hh-cart-drawer .hh-cart-item {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 30px;
+    grid-template-areas: "photo title remove" "photo price price";
+    gap: 3px 8px;
+    padding: 10px;
+  }
+  #hh-cart-drawer .hh-cart-thumb { grid-area: photo; width: 48px; height: 48px; }
+  #hh-cart-drawer .hh-cart-meta { display: contents; }
+  #hh-cart-drawer .hh-cart-title { grid-area: title; min-width: 0; overflow-wrap: anywhere; }
+  #hh-cart-drawer .hh-cart-remove { grid-area: remove; }
+  #hh-cart-drawer .hh-cart-price-row { grid-area: price; min-width: 0; margin: 0; }
+  #hh-cart-drawer .hh-cart-price-row, #hh-cart-drawer .hh-cart-total { flex-wrap: wrap; gap: 3px 6px; }
+  #hh-cart-drawer .hh-cart-price { max-width: 100%; overflow-wrap: anywhere; }
+  #hh-mob-drawer .hh-mob-social { flex-wrap: wrap; row-gap: 6px; }
+}
+
 /* مودال جستجوی زنده (Spotlight) */
 .hh-search-modal {
   position: fixed;
@@ -1387,7 +1834,7 @@ html, body { overflow-x: clip !important; }
 .hh-search-modal.is-open { opacity: 1; visibility: visible; }
 .hh-search-box {
   width: min(640px, 100%);
-  border-radius: 24px;
+  border-radius: 13px;
   border: 1px solid rgba(243, 217, 139, 0.28);
   background: linear-gradient(165deg, #091326 0%, #10243e 100%);
   box-shadow: 0 32px 84px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -1412,7 +1859,7 @@ html, body { overflow-x: clip !important; }
   outline: none;
   color: #faf7ef;
   font: inherit;
-  font-size: 14.5px;
+  font-size: 16px; /* کمتر از ۱۶ پیکسل باعث زوم خودکار صفحه در آیفون می‌شود */
   font-weight: 700;
 }
 .hh-search-input::placeholder { color: rgba(250, 247, 239, 0.42); font-weight: 500; }
@@ -1424,11 +1871,11 @@ html, body { overflow-x: clip !important; }
   touch-action: pan-y;
   padding: 16px 18px 18px;
 }
-.hh-search-hint { margin: 0; font-size: 12px; color: rgba(250, 247, 239, 0.62); line-height: 1.8; }
+.hh-search-hint { margin: 0; font-size: 13px; color: rgba(250, 247, 239, 0.62); line-height: 1.8; }
 .hh-search-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
 .hh-search-chip {
   padding: 6px 13px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.22);
   background: rgba(255, 255, 255, 0.035);
   color: #f8ead0;
@@ -1445,16 +1892,17 @@ html, body { overflow-x: clip !important; }
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.12);
   background: rgba(7, 15, 29, 0.46);
   text-decoration: none;
   transition: border-color 0.2s, background-color 0.2s;
 }
 .hh-search-item a:hover { border-color: rgba(217, 161, 59, 0.52); background: rgba(217, 161, 59, 0.1); }
-.hh-search-thumb { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: #183250; flex-shrink: 0; }
-.hh-search-title { display: block; font-size: 13px; font-weight: 800; color: #faf7ef; }
-.hh-search-price { display: block; font-size: 11.5px; font-weight: 700; color: #f3d98b; margin-top: 2px; }
+.hh-search-thumb { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; background: #183250; flex-shrink: 0; }
+.hh-search-title { display: block; font-size: 15px; font-weight: 800; color: #faf7ef; }
+.hh-search-en { display: inline-block; margin: 0 8px; font-size: 12px; font-weight: 700; color: rgba(250, 247, 239, 0.6); }
+.hh-search-price { display: block; font-size: 13px; font-weight: 700; color: #f3d98b; margin-top: 2px; }
 </style>
 
 <script id="higer-header-script">
@@ -1462,24 +1910,7 @@ html, body { overflow-x: clip !important; }
   if (window.__higerHeaderInit) return;
   window.__higerHeaderInit = true;
 
-  var FONTS = [
-    "https://cdn.jsdelivr.net/gh/saraf-io/iransans-font@master/font-face.css",
-    "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css"
-  ];
-
-  function ensureFonts() {
-    var head = document.head || document.documentElement;
-    FONTS.forEach(function (href) {
-      if (document.querySelector('link[href="' + href + '"]')) return;
-      var l = document.createElement("link");
-      l.rel = "stylesheet";
-      l.href = href;
-      head.appendChild(l);
-    });
-  }
-
   function boot() {
-    ensureFonts();
     var header = document.querySelector(".higer-header");
     if (!header) return;
 
@@ -1487,7 +1918,10 @@ html, body { overflow-x: clip !important; }
     var body = document.body;
     var threshold = <?php echo (int) $threshold; ?>;
     var mq = window.matchMedia("(min-width: <?php echo (int) $bp; ?>px)");
-    var isHome = header.getAttribute("data-is-home") === "1" || body.classList.contains("home") || location.pathname === "/";
+    /* حالت شفاف فقط روی صفحه‌ی اصلی. مقدار اصلی از PHP می‌آید (is_front_page)؛
+       fallback مسیر "/" حذف شد چون "/?s=…" را هم صفحه‌ی اصلی می‌دانست. */
+    var isHome = header.getAttribute("data-is-home") === "1" ||
+      (body.classList.contains("home") && !document.body.classList.contains("search") && !location.search);
 
     /* ساخت یا تضمین لایه شیشه‌ای مستقل پشت هدر */
     if (!header.querySelector(".higer-glass")) {
@@ -1558,6 +1992,23 @@ html, body { overflow-x: clip !important; }
     var searchInput = document.getElementById("hh-search-input");
     var panelOpen = false;
     var lastTouchY = 0;
+    var searchPushed = false;
+
+    /* دکمه‌ی Back گوشی مودال جستجو را می‌بندد، نه صفحه را جابه‌جا می‌کند */
+    function pushSearchHistory() {
+      if (window.history && history.pushState) {
+        history.pushState({ higerSearchModal: true }, '');
+        searchPushed = true;
+      }
+    }
+
+    function closeSearchModal() {
+      closeAll();
+      if (searchPushed && window.history && history.back) {
+        searchPushed = false;
+        history.back();
+      }
+    }
 
     function findScrollBox(target) {
       if (!target || !target.closest) return null;
@@ -1638,6 +2089,7 @@ html, body { overflow-x: clip !important; }
       closeAll();
       searchModal.classList.add("is-open");
       lockPageScroll(true);
+      pushSearchHistory();
       setTimeout(function () { if (searchInput) searchInput.focus(); }, 80);
     }
 
@@ -1651,16 +2103,29 @@ html, body { overflow-x: clip !important; }
     });
 
     document.querySelectorAll("[data-hh-close]").forEach(function (btn) {
-      btn.addEventListener("click", closeAll);
+      btn.addEventListener("click", function () {
+        if (searchModal && searchModal.contains(btn)) closeSearchModal();
+        else closeAll();
+      });
     });
     if (backdrop) backdrop.addEventListener("click", closeAll);
     if (searchModal) {
       searchModal.addEventListener("click", function (e) {
-        if (e.target === searchModal) closeAll();
+        if (e.target === searchModal) closeSearchModal();
       });
     }
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") closeAll();
+      if (e.key === "Escape") {
+        if (searchModal && searchModal.classList.contains("is-open")) closeSearchModal();
+        else closeAll();
+      }
+    });
+
+    window.addEventListener("popstate", function () {
+      if (searchPushed) {
+        searchPushed = false;
+        closeAll();
+      }
     });
 
     /* آکاردئون منوی موبایل */
@@ -1678,9 +2143,9 @@ html, body { overflow-x: clip !important; }
       });
     }
 
-    /* جستجوی زنده محصولات از WooCommerce Store API */
+    /* جستجوی زنده محصولات: روی فهرستی سبک از کاتالوگ (نام فارسی و انگلیسی، کد، دسته‌ها و ویژگی‌ها) */
     var resultsBox = document.getElementById("hh-search-results");
-    var apiBase = <?php echo wp_json_encode( $api_base ); ?>;
+    var SEARCH_INDEX = <?php echo wp_json_encode( $search_index, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
     var defaultHTML = resultsBox ? resultsBox.innerHTML : "";
     var timer = null;
 
@@ -1695,36 +2160,182 @@ html, body { overflow-x: clip !important; }
       return (p.prices.price_range ? "از " : "") + faDigits(Math.round(min).toLocaleString("en-US")) + " تومان";
     }
 
+    /* ---------- ساخت گره‌های امن (بدون innerHTML) ---------- */
+    function hhEl(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
+    }
+
+    function hhSafeUrl(url) {
+      try {
+        var parsed = new URL(String(url), window.location.origin);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+      } catch (error) {
+        return '';
+      }
+    }
+
+    /* Store API نام محصول را با entityهای HTML برمی‌گرداند؛ DOMParser
+       هیچ اسکریپتی اجرا نمی‌کند و فقط متن برداشته می‌شود. */
+    function hhPlainText(html) {
+      /* نام‌ها از داده‌های خود سایت خوانده می‌شوند و دیگر HTML نیستند؛
+         این تابع برای تطبیق با شبیه نمودارها باقی مانده است. */
+      return String(html == null ? '' : html);
+    }
+
+    function hhShow(node) {
+      while (resultsBox.firstChild) resultsBox.removeChild(resultsBox.firstChild);
+      resultsBox.appendChild(node);
+    }
+
+    /* HIGER-SEARCH-CORE:START — منطق جست‌وجو، مستقل از صفحه */
+    var HH_STOP = { 'تشک': 1, 'هیگر': 1, 'مدل': 1, 'higer': 1, 'mattress': 1, 'model': 1 };
+
+    function normText(s) {
+      return String(s == null ? '' : s)
+        .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+        .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+        .replace(/[يى]/g, 'ی')
+        .replace(/ك/g, 'ک')
+        .replace(/[آأإ]/g, 'ا')
+        .replace(/[\u064B-\u0652\u0640]/g, '')
+        .replace(/×/g, 'x')
+        .toLowerCase()
+        .replace(/[^0-9a-z\u0600-\u06FF]+/g, ' ')
+        .trim();
+    }
+
+    function hhWords(text) {
+      var n = normText(text);
+      return n ? n.split(' ') : [];
+    }
+
+    function hhPrepare(index) {
+      return (index || []).map(function (p, order) {
+        return {
+          p: p,
+          order: order,
+          keys: hhWords(p.keys || p.name).filter(function (w) { return !HH_STOP[w]; }),
+          extra: hhWords(p.blob)
+        };
+      });
+    }
+
+    /* امتیاز یک واژه برای یک محصول. ۵۰ به بالا یعنی «نام مدل» جور است؛ صفر یعنی جور نیست.
+       واژه‌ی کوتاه فقط از «ابتدای کلمه» پذیرفته می‌شود تا «ال» به «۵ سال» نخورد. */
+    function hhTokenScore(entry, token) {
+      var best = 0, i, w;
+      for (i = 0; i < entry.keys.length; i++) {
+        w = entry.keys[i];
+        if (w === token) return 100;
+        if (w.indexOf(token) === 0) best = Math.max(best, 80);
+        else if (token.length >= 3 && w.indexOf(token) > 0) best = Math.max(best, 50);
+      }
+      if (best || token.length < 2) return best;
+      for (i = 0; i < entry.extra.length; i++) {
+        w = entry.extra[i];
+        if (w === token) return 30;
+        if (w.indexOf(token) === 0) best = Math.max(best, 20);
+        else if (token.length >= 3 && w.indexOf(token) > 0) best = Math.max(best, 10);
+      }
+      return best;
+    }
+
+    function hhSearch(prepared, query, limit) {
+      var all = hhWords(query);
+      var tokens = all.filter(function (w) { return !HH_STOP[w]; });
+      if (!tokens.length) tokens = all;
+      if (!tokens.length) return [];
+
+      var hits = [];
+      prepared.forEach(function (entry) {
+        var total = 0, weakest = 1000;
+        var ok = tokens.every(function (token) {
+          var sc = hhTokenScore(entry, token);
+          total += sc;
+          if (sc < weakest) weakest = sc;
+          return sc > 0;
+        });
+        if (ok) hits.push({ p: entry.p, order: entry.order, score: total / tokens.length, byName: weakest >= 50 });
+      });
+
+      /* اگر نام مدلی جور باشد فقط همان‌ها می‌آیند؛ دسته و ویژگی وقتی که هیچ نامی جور نیست. */
+      var named = hits.filter(function (h) { return h.byName; });
+      var list = named.length ? named : hits;
+      list.sort(function (a, b) { return b.score - a.score || a.order - b.order; });
+      return list.slice(0, limit || 6).map(function (h) { return h.p; });
+    }
+    /* HIGER-SEARCH-CORE:END */
+
+    var SEARCH_READY = hhPrepare(SEARCH_INDEX);
+
+    /* عبارت جست‌وجوی قبلی (وقتی کاربر از فروشگاه برمی‌گردد) در کادر می‌ماند */
+    try {
+      var carried = new URLSearchParams(window.location.search).get("s");
+      if (carried && searchInput && !searchInput.value) searchInput.value = carried;
+    } catch (e) { /* مرورگرهای قدیمی */ }
+
+    function faMoneyText(n) {
+      var v = Math.round(Number(n) || 0);
+      if (!v) return '';
+      return faDigits(v.toLocaleString('en-US')) + ' تومان';
+    }
+
+    function renderResults(list) {
+      var ul = hhEl('ul', 'hh-search-list');
+      list.forEach(function (p) {
+        var href = hhSafeUrl(p && p.url);
+        if (!href) return;
+        var li = hhEl('li', 'hh-search-item');
+        var link = hhEl('a');
+        link.href = href;
+
+        var src = p.image ? hhSafeUrl(p.image) : '';
+        if (src) {
+          var img = hhEl('img', 'hh-search-thumb');
+          img.src = src;
+          img.alt = '';
+          img.loading = 'lazy';
+          img.width = 48;
+          img.height = 48;
+          link.appendChild(img);
+        }
+
+        var box = hhEl('div');
+        var title = hhEl('span', 'hh-search-title', p.label || p.name);
+        if (p.label && p.label !== p.name) {
+          var en = hhEl('span', 'hh-search-en', p.name);
+          en.dir = 'ltr';
+          title.appendChild(en);
+        }
+        box.appendChild(title);
+        var price = faMoneyText(p.price);
+        var meta = [p.category || '', price ? 'از ' + price : ''].filter(Boolean).join(' · ');
+        if (meta) box.appendChild(hhEl('span', 'hh-search-price', meta));
+        link.appendChild(box);
+        li.appendChild(link);
+        ul.appendChild(li);
+      });
+      hhShow(ul);
+    }
+
     function runSearch(q) {
       if (!resultsBox) return;
-      q = (q || "").trim();
-      if (q.length < 2) {
-        resultsBox.innerHTML = defaultHTML;
+      q = (q || '').trim();
+      if (!q) {
+        resultsBox.innerHTML = defaultHTML; /* قالب خود سایت است، نه داده‌ی کاربر */
         bindChips();
         return;
       }
-      resultsBox.innerHTML = '<p class="hh-search-hint">در حال جستجو در مجموعه تشک‌های هیگر...</p>';
-      fetch(apiBase + "?search=" + encodeURIComponent(q) + "&per_page=6")
-        .then(function (r) { return r.json(); })
-        .then(function (list) {
-          if (!Array.isArray(list) || !list.length) {
-            resultsBox.innerHTML = '<p class="hh-search-hint">مدلی با عبارت «' + q.replace(/</g, "&lt;") + '» یافت نشد.</p>';
-            return;
-          }
-          var html = '<ul class="hh-search-list">';
-          list.forEach(function (item) {
-            var img = (item.images && item.images[0] && item.images[0].thumbnail) ? item.images[0].thumbnail : "";
-            html += '<li class="hh-search-item"><a href="' + item.permalink + '">' +
-              (img ? '<img class="hh-search-thumb" src="' + img + '" alt="" loading="lazy">' : '') +
-              '<div><span class="hh-search-title">' + item.name + '</span><span class="hh-search-price">' + formatPrice(item) + '</span></div>' +
-              '</a></li>';
-          });
-          html += '</ul>';
-          resultsBox.innerHTML = html;
-        })
-        .catch(function () {
-          resultsBox.innerHTML = '<p class="hh-search-hint">برای مشاهده نتایج کامل کلید Enter را بزنید.</p>';
-        });
+
+      var list = hhSearch(SEARCH_READY, q, 6);
+      if (!list.length) {
+        hhShow(hhEl('p', 'hh-search-hint', 'مدلی با «' + q + '» پیدا نشد. با Enter همه‌ی نتایج سایت را ببینید.'));
+        return;
+      }
+      renderResults(list);
     }
 
     function bindChips() {
@@ -1742,7 +2353,7 @@ html, body { overflow-x: clip !important; }
     if (searchInput) {
       searchInput.addEventListener("input", function () {
         clearTimeout(timer);
-        timer = setTimeout(function () { runSearch(searchInput.value); }, 260);
+        timer = setTimeout(function () { runSearch(searchInput.value); }, 60);
       });
     }
   }
@@ -1952,8 +2563,8 @@ if ( ! function_exists( 'higer_header_render' ) ) {
 <aside class="hh-drawer hh-drawer-right" id="hh-mob-drawer" role="dialog" aria-modal="true" aria-label="منوی موبایل">
 	<div class="hh-drawer-head">
 		<?php if ( $logo_src ) : ?>
-			<a href="<?php echo esc_url( $cfg['brand']['home_url'] ); ?>" aria-label="<?php echo esc_attr( $cfg['brand']['name'] ); ?>">
-				<img class="hh-drawer-logo" src="<?php echo esc_url( $logo_src ); ?>" alt="<?php echo esc_attr( $cfg['brand']['name'] ); ?>" decoding="async">
+			<a class="hh-drawer-brand" href="<?php echo esc_url( $cfg['brand']['home_url'] ); ?>" aria-label="<?php echo esc_attr( $cfg['brand']['name'] ); ?>">
+				<img class="hh-drawer-logo" width="120" height="40" src="<?php echo esc_url( $logo_src ); ?>" alt="<?php echo esc_attr( $cfg['brand']['name'] ); ?>" decoding="async">
 			</a>
 		<?php else : ?>
 			<p class="hh-drawer-title"><span><?php echo esc_html( $cfg['brand']['name'] ); ?></span></p>
@@ -2024,10 +2635,16 @@ if ( ! function_exists( 'higer_header_render' ) ) {
 <?php if ( ! empty( $beh['show_search'] ) ) : ?>
 <div class="hh-search-modal" id="hh-search-modal" role="dialog" aria-modal="true" aria-label="جستجوی محصولات هیگر">
 	<div class="hh-search-box">
-		<form class="hh-search-form" role="search" method="get" action="<?php echo esc_url( $cfg['brand']['home_url'] ); ?>">
+		<?php
+		/* مقصد فرم: صفحه‌ی فروشگاه. کادر فروشگاه خودش عبارت را می‌گیرد و فیلتر می‌کند
+		   (Shop.php مقدار $_GET['s'] را می‌خواند)؛ صفحه‌ی نتایج جست‌وجوی وردپرس
+		   قالبی خارج از کنترل ما دارد و همه‌ی محصولات را نشان می‌داد. */
+		$search_target = ! empty( $cfg['urls']['shop'] ) ? $cfg['urls']['shop'] : $cfg['brand']['home_url'];
+		?>
+		<form class="hh-search-form" role="search" method="get" action="<?php echo esc_url( $search_target ); ?>">
 			<?php echo higer_header_icon( 'search', 19 ); // phpcs:ignore ?>
 			<input type="hidden" name="post_type" value="product">
-			<input type="search" name="s" id="hh-search-input" class="hh-search-input" placeholder="جستجوی نام مدل... مثلاً الدورادو، آمستردام، راینو، تاپر" autocomplete="off">
+			<input type="search" name="s" id="hh-search-input" class="hh-search-input" placeholder="نام، کد، سایز یا جنسی تشک... مثلاً هلسا، ۱۶۰×۲۰۰، مموری فوم" autocomplete="off">
 			<button type="button" class="hh-close-btn" data-hh-close aria-label="بستن جستجو">
 				<?php echo higer_header_icon( 'close', 15 ); // phpcs:ignore ?>
 			</button>
