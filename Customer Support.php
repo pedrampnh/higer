@@ -22,6 +22,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/* ---------------------------------------------------------------------------
+   وابستگی: توابع higer_core_* (هسته‌ی مشترک) در Header.php تعریف شده‌اند.
+   اسنیپت Header.php باید فعال باشد و Priority آن روی 1 باشد.
+   --------------------------------------------------------------------------- */
+
 /* ============================================================ بخش ۱ — تنظیمات */
 if ( ! function_exists( 'higer_support_config' ) ) {
 	function higer_support_config() {
@@ -34,10 +39,10 @@ if ( ! function_exists( 'higer_support_config' ) ) {
 			'auto_replace' => false,
 			'store' => array(
 				'name'      => 'تشک هیگر',
-				'tel'       => 'tel:+989111186485',
+				'tel'       => higer_core_store( 'tel' ),
 				'phone_fa'  => '۰۹۱۱۱۱۸۶۴۸۵',
-				'whatsapp'  => 'https://wa.me/989111186485?text=' . rawurlencode( 'سلام، از صفحه پشتیبانی تشک هیگر پیام می‌دهم.' ),
-				'telegram'  => 'https://t.me/+989111186485',
+				'whatsapp'  => higer_core_store( 'whatsapp' ) . '?text=' . rawurlencode( 'سلام، از صفحه پشتیبانی تشک هیگر پیام می‌دهم.' ),
+				'telegram'  => higer_core_store( 'telegram' ),
 				'instagram' => 'https://www.instagram.com/higer.mattress/',
 				'hours'     => 'همه‌روزه به‌جز روزهای تعطیل، ۹ تا ۲۱',
 				'address'   => 'بابل، خیابان ولیعصر، خیابان نواب صفوی، نبش اشرفی ۲۷، فروشگاه و دفتر مرکزی هیگر',
@@ -190,13 +195,13 @@ if ( ! function_exists( 'higer_support_assets' ) ) {
 .higer-support .hs-crumbs ol{display:flex;flex-wrap:wrap;gap:6px;padding:12px 0;font-size:12px;font-weight:700;color:rgba(250,247,239,.72)}
 .higer-support .hs-crumbs li{display:inline-flex;align-items:center;gap:6px}
 .higer-support .hs-crumbs li+li::before{content:"‹";color:var(--hs-gold-l);font-weight:900}
-.higer-support .hs-kicker{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:9999px;border:1px solid rgba(217,161,59,.4);background:rgba(7,15,29,.55);color:var(--hs-gold-l);font-size:11px;font-weight:800}
+.higer-support .hs-kicker{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:8px;border:1px solid rgba(217,161,59,.4);background:rgba(7,15,29,.55);color:var(--hs-gold-l);font-size:13px;font-weight:800}
 .higer-support .hs-title{margin-top:12px;font-size:28px;color:#fff}
 @media(min-width:640px){.higer-support .hs-title{font-size:36px}}
 .higer-support .hs-title span{background:linear-gradient(175deg,#f8ead0,#e7b95c 35%,#d9a13b 52%,#a86f1c 78%,#e7b95c);-webkit-background-clip:text;background-clip:text;color:transparent}
 .higer-support .hs-sub{max-width:640px;margin-top:10px;font-size:13px;line-height:2;color:rgba(248,234,208,.85)}
 .higer-support .hs-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
-.higer-support .hs-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:9999px;font-size:13px;font-weight:900;transition:transform .2s,filter .2s;border:1px solid transparent}
+.higer-support .hs-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:8px;font-size:13px;font-weight:900;transition:transform .2s,filter .2s;border:1px solid transparent}
 .higer-support .hs-btn.is-gold{background:linear-gradient(180deg,#ecc470,#d9a13b 55%,#c8892a);color:var(--hs-navy);box-shadow:0 12px 26px rgba(217,161,59,.32),inset 0 1px 0 rgba(255,255,255,.7)}
 .higer-support .hs-btn.is-dark{border-color:rgba(243,217,139,.35);background:rgba(7,15,29,.45);color:var(--hs-gold-p)}
 .higer-support .hs-btn:hover{transform:translateY(-2px);filter:brightness(1.05)}
@@ -204,28 +209,28 @@ if ( ! function_exists( 'higer_support_assets' ) ) {
 /* تماس سریع */
 .higer-support .hs-body{padding-block:30px 66px}
 .higer-support .hs-channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:-62px;position:relative;z-index:2}
-.higer-support .hs-channel{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--hs-line);border-radius:20px;background:#fff;box-shadow:0 16px 36px rgba(16,36,62,.08);transition:transform .2s,border-color .2s}
+.higer-support .hs-channel{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--hs-line);border-radius:11px;background:#fff;box-shadow:0 16px 36px rgba(16,36,62,.08);transition:transform .2s,border-color .2s}
 .higer-support .hs-channel:hover{transform:translateY(-3px);border-color:var(--hs-gold)}
-.higer-support .hs-channel-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:linear-gradient(160deg,#16304f,#0b1a30);color:var(--hs-gold-l);flex:none}
+.higer-support .hs-channel-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;background:linear-gradient(160deg,#16304f,#0b1a30);color:var(--hs-gold-l);flex:none}
 .higer-support .hs-channel b{display:block;font-size:13.5px;font-weight:900}
-.higer-support .hs-channel span{display:block;font-size:11.5px;line-height:1.7;color:var(--hs-text)}
+.higer-support .hs-channel span{display:block;font-size:13px;line-height:1.7;color:var(--hs-text)}
 
 /* پیگیری + راهنما */
 .higer-support .hs-top{display:grid;gap:18px;margin-top:26px}
 @media(min-width:1024px){.higer-support .hs-top{grid-template-columns:1.1fr .9fr}}
-.higer-support .hs-panel{border:1px solid var(--hs-line);border-radius:24px;background:#fff;padding:22px;box-shadow:0 18px 44px rgba(16,36,62,.05)}
+.higer-support .hs-panel{border:1px solid var(--hs-line);border-radius:13px;background:#fff;padding:22px;box-shadow:0 18px 44px rgba(16,36,62,.05)}
 .higer-support .hs-panel-head{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--hs-line);margin-bottom:16px}
-.higer-support .hs-panel-head span{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(217,161,59,.14);color:#c8892a;flex:none}
+.higer-support .hs-panel-head span{display:grid;place-items:center;width:38px;height:38px;border-radius:7px;background:rgba(217,161,59,.14);color:#c8892a;flex:none}
 .higer-support .hs-panel-head h2{font-size:16.5px}
 .higer-support .hs-panel p{font-size:12.5px;line-height:2;color:var(--hs-text)}
 .higer-support .hs-form{margin-top:14px}
-.higer-support .hs-form :is(input.input-text,.input-text,select){width:100%;min-height:46px;padding:10px 14px;border:1.5px solid #ddd3bd;border-radius:12px;background:#fdfcf8;font:inherit;font-size:13px;color:var(--hs-navy);outline:none}
+.higer-support .hs-form :is(input.input-text,.input-text,select){width:100%;min-height:46px;padding:10px 14px;border:1.5px solid #ddd3bd;border-radius:7px;background:#fdfcf8;font:inherit;font-size:13px;color:var(--hs-navy);outline:none}
 .higer-support .hs-form :is(input,select):focus{border-color:var(--hs-gold);box-shadow:0 0 0 4px rgba(217,161,59,.15)}
-.higer-support .hs-form button,.higer-support .hs-form input[type="submit"]{justify-content:center;width:100%;margin-top:10px;padding:12px 18px;border:0;border-radius:9999px;background:linear-gradient(180deg,#ecc470,#c8892a);color:var(--hs-navy);font-size:13px;font-weight:900;cursor:pointer}
+.higer-support .hs-form button,.higer-support .hs-form input[type="submit"]{justify-content:center;width:100%;margin-top:10px;padding:12px 18px;border:0;border-radius:8px;background:linear-gradient(180deg,#ecc470,#c8892a);color:var(--hs-navy);font-size:13px;font-weight:900;cursor:pointer}
 .higer-support .hs-form :is(p,label){font-size:12px;font-weight:700;color:var(--hs-navy)}
-.higer-support .hs-native-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#f5f1e6;font-size:11px;color:#6b6250}
+.higer-support .hs-native-note{margin-top:10px;padding:10px 12px;border-radius:7px;background:#f5f1e6;font-size:13px;color:#6b6250}
 .higer-support .hs-links{display:grid;gap:8px;margin-top:12px}
-.higer-support .hs-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border:1px solid var(--hs-line);border-radius:13px;background:var(--hs-cream);font-size:12.5px;font-weight:800;transition:border-color .2s,background .2s}
+.higer-support .hs-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border:1px solid var(--hs-line);border-radius:7px;background:var(--hs-cream);font-size:12.5px;font-weight:800;transition:border-color .2s,background .2s}
 .higer-support .hs-link:hover{border-color:var(--hs-gold);background:#fff}
 .higer-support .hs-link svg{color:#c8892a}
 
@@ -235,13 +240,13 @@ if ( ! function_exists( 'higer_support_assets' ) ) {
 .higer-support .hs-sec-head h2{font-size:22px}
 .higer-support .hs-sec-head p{margin-top:6px;font-size:12.5px;color:var(--hs-text)}
 .higer-support .hs-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.higer-support .hs-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--hs-line);border-radius:9999px;background:#fff;font-size:11.5px;font-weight:800;color:var(--hs-navy);transition:all .2s}
+.higer-support .hs-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--hs-line);border-radius:8px;background:#fff;font-size:13px;font-weight:800;color:var(--hs-navy);transition:all .2s}
 .higer-support .hs-chip:hover{border-color:var(--hs-gold);background:var(--hs-gold-p)}
 .higer-support .hs-faq-grid{display:grid;gap:14px}
 @media(min-width:900px){.higer-support .hs-faq-grid{grid-template-columns:1fr 1fr}}
-.higer-support .hs-group{border:1px solid var(--hs-line);border-radius:22px;background:#fff;padding:18px;box-shadow:0 14px 34px rgba(16,36,62,.05)}
+.higer-support .hs-group{border:1px solid var(--hs-line);border-radius:12px;background:#fff;padding:18px;box-shadow:0 14px 34px rgba(16,36,62,.05)}
 .higer-support .hs-group-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--hs-line)}
-.higer-support .hs-group-head span{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--hs-navy);color:var(--hs-gold-l);flex:none}
+.higer-support .hs-group-head span{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;background:var(--hs-navy);color:var(--hs-gold-l);flex:none}
 .higer-support .hs-group-head h3{font-size:14.5px}
 .higer-support details{border-bottom:1px dashed var(--hs-line);padding:2px 0}
 .higer-support details:last-child{border-bottom:0}
@@ -252,18 +257,18 @@ if ( ! function_exists( 'higer_support_assets' ) ) {
 .higer-support details p{padding:0 2px 14px;font-size:12px;line-height:2.05;color:var(--hs-text)}
 
 /* مسیر گارانتی */
-.higer-support .hs-warranty{margin-top:32px;padding:24px;border-radius:24px;border:1px solid rgba(243,217,139,.24);background:radial-gradient(420px 220px at 90% 0%,rgba(217,161,59,.16),transparent 70%),linear-gradient(165deg,#0b1a30,#10243e 60%,#142c4c);color:var(--hs-cream)}
+.higer-support .hs-warranty{margin-top:32px;padding:24px;border-radius:13px;border:1px solid rgba(243,217,139,.24);background:radial-gradient(420px 220px at 90% 0%,rgba(217,161,59,.16),transparent 70%),linear-gradient(165deg,#0b1a30,#10243e 60%,#142c4c);color:var(--hs-cream)}
 .higer-support .hs-warranty h2{color:#fff;font-size:20px}
 .higer-support .hs-warranty>p{margin-top:6px;font-size:12.5px;line-height:2;color:rgba(248,234,208,.78)}
 .higer-support .hs-steps{display:grid;gap:10px;margin-top:18px}
 @media(min-width:720px){.higer-support .hs-steps{grid-template-columns:repeat(4,1fr)}}
-.higer-support .hs-step{padding:14px;border:1px solid rgba(243,217,139,.2);border-radius:16px;background:rgba(7,15,29,.4)}
-.higer-support .hs-step-num{display:grid;place-items:center;width:28px;height:28px;margin-bottom:8px;border-radius:50%;background:rgba(217,161,59,.18);color:var(--hs-gold-l);font-size:11px;font-weight:900}
+.higer-support .hs-step{padding:14px;border:1px solid rgba(243,217,139,.2);border-radius:9px;background:rgba(7,15,29,.4)}
+.higer-support .hs-step-num{display:grid;place-items:center;width:28px;height:28px;margin-bottom:8px;border-radius:50%;background:rgba(217,161,59,.18);color:var(--hs-gold-l);font-size:13px;font-weight:900}
 .higer-support .hs-step b{display:block;font-size:12.5px;font-weight:900;color:#fff}
-.higer-support .hs-step span{display:block;margin-top:2px;font-size:11px;line-height:1.8;color:rgba(250,247,239,.68)}
+.higer-support .hs-step span{display:block;margin-top:2px;font-size:13px;line-height:1.8;color:rgba(250,247,239,.68)}
 
 /* CTA */
-.higer-support .hs-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:22px;padding:20px 24px;border-radius:22px;background:var(--hs-navy);color:var(--hs-cream)}
+.higer-support .hs-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:22px;padding:20px 24px;border-radius:12px;background:var(--hs-navy);color:var(--hs-cream)}
 .higer-support .hs-cta b{display:block;font-size:16px;color:#fff}
 .higer-support .hs-cta span{display:block;margin-top:2px;font-size:12px;color:rgba(250,247,239,.7)}
 .higer-support .hs-cta-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -426,7 +431,7 @@ if ( ! function_exists( 'higer_support_render' ) ) {
 						<a class="hs-btn is-dark" href="<?php echo esc_url( $urls['contact'] ); ?>">فرم تماس</a>
 					</div>
 				</div>
-				<p style="margin-top:14px;font-size:11.5px;color:rgba(250,247,239,.55)">ساعت پاسخگویی: <?php echo esc_html( $st['hours'] ); ?> · <?php echo esc_html( $st['address'] ); ?></p>
+				<p style="margin-top:14px;font-size:13px;color:rgba(250,247,239,.55)">ساعت پاسخگویی: <?php echo esc_html( $st['hours'] ); ?> · <?php echo esc_html( $st['address'] ); ?></p>
 			</section>
 		</div>
 	</div>
