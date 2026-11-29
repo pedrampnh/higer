@@ -34,6 +34,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/* ---------------------------------------------------------------------------
+   وابستگی: توابع higer_core_* (هسته‌ی مشترک) در Header.php تعریف شده‌اند.
+   اسنیپت Header.php باید فعال باشد و Priority آن روی 1 باشد.
+   --------------------------------------------------------------------------- */
+
 /* ============================================================
    بخش ۱ — تنظیمات (فقط اینجا را ویرایش کنید)
    ============================================================ */
@@ -49,7 +54,7 @@ function higer_contact_config() {
 		'store' => array(
 			'name'      => 'تشک هیگر',
 			'phone'     => '۰۹۱۱۱۱۸۶۴۸۵',
-			'tel'       => 'tel:+989111186485',
+			'tel'       => higer_core_store( 'tel' ),
 			'landline'  => '۰۱۱-۳۲۲۵۴۹۹۲',
 			'land_tel'  => 'tel:+981132254992',
 			'email'     => 'contact@higermattress.ir',
@@ -115,8 +120,8 @@ function higer_contact_config() {
 		'socials' => array(
 			/* واتساپ: wa.me/شماره با کد کشور (بدون صفر و +) | تلگرام: t.me/+شماره یا t.me/نام‌کاربری
 			   profile = true یعنی نشانی یک صفحه عمومی است و در داده ساختاریافته (sameAs) هم ثبت می‌شود. */
-			array( 'key' => 'whatsapp',  'label' => 'واتساپ',     'cta' => 'گفتگو در واتساپ',  'handle' => '۰۹۱۱۱۱۸۶۴۸۵',    'url' => 'https://wa.me/989111186485?text=' . rawurlencode( 'سلام، از سایت تشک هیگر پیام می‌دهم.' ) ),
-			array( 'key' => 'telegram',  'label' => 'تلگرام',     'cta' => 'گفتگو در تلگرام',  'handle' => '۰۹۱۱۱۱۸۶۴۸۵',    'url' => 'https://t.me/+989111186485' ),
+			array( 'key' => 'whatsapp',  'label' => 'واتساپ',     'cta' => 'گفتگو در واتساپ',  'handle' => '۰۹۱۱۱۱۸۶۴۸۵',    'url' => higer_core_store( 'whatsapp' ) . '?text=' . rawurlencode( 'سلام، از سایت تشک هیگر پیام می‌دهم.' ) ),
+			array( 'key' => 'telegram',  'label' => 'تلگرام',     'cta' => 'گفتگو در تلگرام',  'handle' => '۰۹۱۱۱۱۸۶۴۸۵',    'url' => higer_core_store( 'telegram' ) ),
 			array( 'key' => 'instagram', 'label' => 'اینستاگرام', 'cta' => 'صفحه اینستاگرام', 'handle' => '@higer.mattress', 'url' => 'https://www.instagram.com/higer.mattress/', 'profile' => true ),
 		),
 		'socials_title' => 'گفتگوی آنلاین با هیگر',
@@ -235,138 +240,201 @@ if ( ! function_exists( 'higer_contact_register_cpt' ) ) {
 	}
 }
 
-/* اعتبارسنجی، ذخیره و ارسال ایمیل پیام */
+/* اعتبارسنجی، ذخیره و ارسال ایمیل پیام
+   ------------------------------------------------------------
+   چه چیزی عوض شد؟
+   • تله‌ی زمانی (hc_ts) یک عدد خام بود و با حذف فیلد دور زده می‌شد.
+     حالا توکن «زمان صدور + امضای HMAC» بررسی می‌شود که کاربر نمی‌تواند
+     جعل یا حذفش کند. در حالت بدون جاوااسکریپت، nonce وردپرس همان کار را می‌کند.
+   • محدودیت نرخ، همه‌ی تلاش‌ها را می‌شمارد (نه فقط ارسال موفق) و IP از
+     higer_core_client_ip() گرفته می‌شود تا پشت CDN هم درست کار کند.
+   • برای نام و پیام سقف طول گذاشته شد.
+   • IP به‌صورت ناشناس ذخیره می‌شود و داده پیش از ذخیره با wp_slash آماده می‌شود.
+   • سربرگ Reply-To فقط نشانی ایمیل است، نه نام خام فرستنده. */
 if ( ! function_exists( 'higer_contact_process' ) ) {
 	function higer_contact_process( $data ) {
-		$cfg = higer_contact_config();
-		$f   = $cfg['form'];
-		$ok  = function ( $message ) { return array( 'ok' => true, 'message' => $message ); };
-		$err = function ( $message ) { return array( 'ok' => false, 'message' => $message ); };
+		$cfg  = function_exists( 'higer_contact_config' ) ? higer_contact_config() : array();
+		$form = wp_parse_args(
+			isset( $cfg['form'] ) && is_array( $cfg['form'] ) ? $cfg['form'] : array(),
+			array(
+				'success'        => 'پیام شما ثبت شد. به‌زودی با شما تماس می‌گیریم.',
+				'topics'         => array(),
+				'recipient'      => '',
+				'subject_prefix' => '',
+				'cc'             => array(),
+				'store_messages' => true,
+				'hourly_limit'   => 5,
+			)
+		);
 
-		/* nonce (اختیاری برای مهمان‌ها به دلیل کش صفحه، اجباری برای کاربران واردشده) */
-		if ( ! empty( $f['use_nonce'] ) || is_user_logged_in() ) {
-			$nonce = isset( $data['_hc_nonce'] ) ? sanitize_text_field( wp_unslash( $data['_hc_nonce'] ) ) : '';
-			if ( ! $nonce || ! wp_verify_nonce( $nonce, 'higer_contact' ) ) {
-				return $err( 'نشست شما منقضی شده است. لطفاً صفحه را تازه کنید و دوباره تلاش کنید.' );
-			}
-		}
+		$data  = is_array( $data ) ? wp_unslash( $data ) : array();
+		$field = static function ( $key ) use ( $data ) {
+			return isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ? trim( (string) $data[ $key ] ) : '';
+		};
+		$len   = static function ( $text ) {
+			return function_exists( 'mb_strlen' ) ? mb_strlen( $text, 'UTF-8' ) : strlen( $text );
+		};
+		$fail  = static function ( $message ) {
+			return array(
+				'ok'      => false,
+				'message' => $message,
+			);
+		};
+		$done  = array(
+			'ok'      => true,
+			'message' => (string) $form['success'],
+		);
 
-		/* هانی‌پات: ربات‌ها این فیلد مخفی را پر می‌کنند */
-		if ( ! empty( $data['hc_website'] ) ) {
-			return $ok( $f['success'] );
-		}
-
-		/* تله زمانی: ارسال سریع‌تر از ۳ ثانیه مشکوک است */
-		$started = isset( $data['hc_ts'] ) ? (int) $data['hc_ts'] : 0;
-		if ( $started && ( time() - $started ) < 3 ) {
-			return $err( 'ارسال خیلی سریع انجام شد. لطفاً چند لحظه صبر کنید و دوباره تلاش کنید.' );
-		}
-
-		/* محدودیت نرخ ارسال بر اساس IP */
-		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '0.0.0.0';
-		$key = 'hc_rl_' . md5( $ip );
-		$log = get_transient( $key );
-		$log = is_array( $log ) ? $log : array();
-		$now = time();
-		$log = array_values( array_filter( $log, function ( $t ) use ( $now ) {
-			return ( $now - (int) $t ) < HOUR_IN_SECONDS;
-		} ) );
-		if ( $log && ( $now - (int) end( $log ) ) < (int) $f['min_interval'] ) {
-			return $err( 'پیام قبلی شما ثبت شده است. لطفاً یک دقیقه بعد دوباره تلاش کنید.' );
-		}
-		if ( count( $log ) >= (int) $f['hourly_limit'] ) {
-			return $err( 'سقف ارسال پیام در یک ساعت تکمیل شده است. لطفاً تلفنی با ما در ارتباط باشید.' );
+		/* ۱) هانی‌پات: به ربات پاسخ موفق می‌دهیم ولی چیزی ذخیره نمی‌کنیم. */
+		if ( '' !== $field( 'hc_website' ) ) {
+			return $done;
 		}
 
-		/* پاک‌سازی و اعتبارسنجی فیلدها */
-		$name      = isset( $data['hc_name'] ) ? sanitize_text_field( wp_unslash( $data['hc_name'] ) ) : '';
-		$phone_raw = isset( $data['hc_phone'] ) ? sanitize_text_field( wp_unslash( $data['hc_phone'] ) ) : '';
-		$phone     = preg_replace( '/[^0-9+]/', '', higer_contact_en_digits( $phone_raw ) );
-		$email     = isset( $data['hc_email'] ) ? sanitize_email( wp_unslash( $data['hc_email'] ) ) : '';
-		$topic     = isset( $data['hc_topic'] ) ? sanitize_text_field( wp_unslash( $data['hc_topic'] ) ) : '';
-		$message   = isset( $data['hc_message'] ) ? sanitize_textarea_field( wp_unslash( $data['hc_message'] ) ) : '';
-		$page      = isset( $data['_hc_back'] ) ? esc_url_raw( wp_unslash( $data['_hc_back'] ) ) : '';
+		/* ۲) محدودیت نرخ: همه‌ی تلاش‌ها شمرده می‌شوند. */
+		$ip           = higer_core_client_ip();
+		$hourly_limit = max( 1, (int) $form['hourly_limit'] );
 
-		if ( higer_contact_len( $name ) < 2 ) {
-			return $err( 'لطفاً نام خود را وارد کنید.' );
+		if ( higer_core_rl_hit( 'contact_try|' . $ip, HOUR_IN_SECONDS ) > $hourly_limit * 4 ) {
+			return $fail( 'تعداد تلاش‌ها زیاد بود. لطفاً بعداً دوباره امتحان کنید یا تلفنی تماس بگیرید.' );
 		}
-		if ( strlen( $phone ) < 8 || strlen( $phone ) > 15 ) {
-			return $err( 'لطفاً یک شماره تماس معتبر وارد کنید.' );
-		}
-		if ( '' !== $email && ! is_email( $email ) ) {
-			return $err( 'ایمیل واردشده معتبر نیست.' );
-		}
-		if ( higer_contact_len( $message ) < 10 ) {
-			return $err( 'متن پیام باید حداقل ۱۰ حرف باشد.' );
-		}
-		if ( ! in_array( $topic, (array) $f['topics'], true ) ) {
-			$topic = ! empty( $f['topics'] ) ? $f['topics'][0] : 'سایر موارد';
+		if ( higer_core_rl_count( 'contact_ok|' . $ip ) >= $hourly_limit ) {
+			return $fail( 'سقف ارسال پیام در یک ساعت تکمیل شده است. لطفاً تلفنی با ما در ارتباط باشید.' );
 		}
 
-		/* ذخیره در پیشخوان */
+		/* ۳) توکن امضاشده (مسیر جاوااسکریپت) یا nonce وردپرس (مسیر بدون جاوااسکریپت). */
+		$token_ok = higer_core_verify_form_token( $field( '_hc_token' ), 'higer_contact', 3, 2 * HOUR_IN_SECONDS );
+		$nonce_ok = (bool) wp_verify_nonce( $field( '_hc_nonce' ), 'higer_contact' );
+
+		if ( ! $token_ok && ! $nonce_ok ) {
+			return $fail( 'نشست فرم منقضی شده است. لطفاً صفحه را تازه کنید و دوباره تلاش کنید.' );
+		}
+
+		/* ۴) پاک‌سازی و اعتبارسنجی. */
+		$name      = sanitize_text_field( $field( 'hc_name' ) );
+		$email_raw = sanitize_text_field( $field( 'hc_email' ) );
+		$email     = is_email( $email_raw ) ? sanitize_email( $email_raw ) : '';
+		$topic     = sanitize_text_field( $field( 'hc_topic' ) );
+		$message   = sanitize_textarea_field( $field( 'hc_message' ) );
+		$page      = wp_validate_redirect( esc_url_raw( $field( '_hc_back' ) ), '' );
+		$phone     = (string) preg_replace( '/[^0-9+]/', '', higer_core_digits_to_en( $field( 'hc_phone' ) ) );
+		$mobile    = higer_core_normalize_mobile( $phone );
+		$phone     = '' !== $mobile ? $mobile : $phone;
+		$digits    = strlen( (string) preg_replace( '/\D+/', '', $phone ) );
+
+		if ( $len( $name ) < 2 || $len( $name ) > 80 ) {
+			return $fail( 'لطفاً نام خود را وارد کنید (حداکثر ۸۰ نویسه).' );
+		}
+		if ( $digits < 8 || $digits > 15 ) {
+			return $fail( 'لطفاً یک شماره تماس معتبر وارد کنید.' );
+		}
+		if ( '' !== $email_raw && '' === $email ) {
+			return $fail( 'ایمیل واردشده معتبر نیست.' );
+		}
+		if ( $len( $message ) < 10 || $len( $message ) > 2000 ) {
+			return $fail( 'متن پیام باید بین ۱۰ تا ۲۰۰۰ نویسه باشد.' );
+		}
+
+		$topics = array_values( array_filter( (array) $form['topics'], 'is_string' ) );
+
+		if ( ! in_array( $topic, $topics, true ) ) {
+			$topic = $topics ? $topics[0] : 'سایر موارد';
+		}
+
+		/* ۵) ذخیره در پیشخوان. */
 		$post_id = 0;
-		if ( ! empty( $f['store_messages'] ) && post_type_exists( 'higer_message' ) ) {
-			$content = $message . "\n\n— شماره تماس: " . $phone . ( $email ? "\n— ایمیل: " . $email : '' ) . ( $page ? "\n— صفحه: " . $page : '' ) . "\n— IP: " . $ip;
-			$post_id = wp_insert_post( array(
-				'post_type'    => 'higer_message',
-				'post_status'  => 'private',
-				'post_title'   => $name . ' — ' . $topic,
-				'post_content' => $content,
-				'meta_input'   => array(
-					'_hc_phone' => $phone,
-					'_hc_email' => $email,
-					'_hc_topic' => $topic,
-					'_hc_page'  => $page,
-					'_hc_ip'    => $ip,
+
+		if ( ! empty( $form['store_messages'] ) && post_type_exists( 'higer_message' ) ) {
+			$content = $message . "\n\n— شماره تماس: " . $phone;
+			if ( '' !== $email ) {
+				$content .= "\n— ایمیل: " . $email;
+			}
+			if ( '' !== $page ) {
+				$content .= "\n— صفحه: " . $page;
+			}
+
+			$post_id = wp_insert_post(
+				wp_slash(
+					array(
+						'post_type'    => 'higer_message',
+						'post_status'  => 'private',
+						'post_title'   => $name . ' — ' . $topic,
+						'post_content' => $content,
+						'meta_input'   => array(
+							'_hc_phone' => $phone,
+							'_hc_email' => $email,
+							'_hc_topic' => $topic,
+							'_hc_page'  => $page,
+							'_hc_ip'    => wp_privacy_anonymize_ip( $ip ),
+						),
+					)
 				),
-			), true );
+				true
+			);
+
 			if ( is_wp_error( $post_id ) ) {
 				$post_id = 0;
 			}
 		}
 
-		/* ارسال ایمیل */
-		$to      = ! empty( $f['recipient'] ) ? $f['recipient'] : get_option( 'admin_email' );
-		$subject = trim( $f['subject_prefix'] . ' پیام جدید از ' . $name . ' — ' . $topic );
+		/* ۶) ایمیل به مدیر. */
+		$to      = is_email( $form['recipient'] ) ? $form['recipient'] : get_option( 'admin_email' );
+		$subject = trim( $form['subject_prefix'] . ' پیام جدید از ' . $name . ' — ' . $topic );
 		$rows    = array(
 			'نام'      => $name,
 			'تلفن'     => $phone,
-			'ایمیل'    => $email ? $email : '—',
+			'ایمیل'    => '' !== $email ? $email : '—',
 			'موضوع'    => $topic,
-			'صفحه'     => $page ? $page : '—',
-			'زمان ثبت' => date_i18n( 'Y/m/d H:i' ),
+			'صفحه'     => '' !== $page ? $page : '—',
+			'زمان ثبت' => wp_date( 'Y/m/d H:i' ),
 		);
-		$body = '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#f3efe3;padding:24px"><div style="max-width:640px;margin:auto;background:#fff;border:1px solid #e3ddcd;border-radius:16px;overflow:hidden">';
-		$body .= '<div style="background:#10243e;color:#f3d98b;padding:18px 22px;font-weight:bold;font-size:16px">پیام جدید از فرم تماس تشک هیگر</div>';
-		$body .= '<table style="width:100%;border-collapse:collapse;font-size:14px;color:#10243e">';
+
+		$body  = '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:2;color:#10243e">';
+		$body .= '<table cellpadding="6" style="border-collapse:collapse">';
 		foreach ( $rows as $label => $value ) {
-			$body .= '<tr><td style="padding:10px 22px;border-bottom:1px solid #f3efe3;color:#2b4e77;width:110px;white-space:nowrap">' . esc_html( $label ) . '</td><td style="padding:10px 22px;border-bottom:1px solid #f3efe3;font-weight:bold">' . esc_html( $value ) . '</td></tr>';
+			$body .= '<tr><td style="color:#2b4e77;white-space:nowrap">' . esc_html( $label ) . '</td><td><strong>' . esc_html( $value ) . '</strong></td></tr>';
 		}
-		$body .= '</table><div style="padding:18px 22px;line-height:2;font-size:14px;color:#10243e">' . nl2br( esc_html( $message ) ) . '</div>';
+		$body .= '</table><p>' . nl2br( esc_html( $message ) ) . '</p>';
 		if ( $post_id ) {
-			$body .= '<div style="padding:0 22px 18px;font-size:12px"><a href="' . esc_url( admin_url( 'post.php?post=' . $post_id . '&action=edit' ) ) . '" style="color:#c8892a">مشاهده در پیشخوان وردپرس</a></div>';
+			$body .= '<p><a href="' . esc_url( admin_url( 'post.php?post=' . (int) $post_id . '&action=edit' ) ) . '">مشاهده در پیشخوان وردپرس</a></p>';
 		}
-		$body .= '</div></div>';
+		$body .= '</div>';
 
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
-		if ( $email ) {
-			$headers[] = 'Reply-To: ' . $name . ' <' . $email . '>';
+		if ( '' !== $email ) {
+			$headers[] = 'Reply-To: ' . $email;
 		}
-		foreach ( (array) $f['cc'] as $cc ) {
-			if ( is_email( $cc ) ) {
+		foreach ( (array) $form['cc'] as $cc ) {
+			if ( is_string( $cc ) && is_email( $cc ) ) {
 				$headers[] = 'Cc: ' . $cc;
 			}
 		}
+
 		$sent = wp_mail( $to, $subject, $body, $headers );
 
 		if ( ! $sent && ! $post_id ) {
-			return $err( 'ارسال پیام با خطا مواجه شد. لطفاً از طریق تماس تلفنی با ما در ارتباط باشید.' );
+			return $fail( 'ارسال پیام با خطا مواجه شد. لطفاً از طریق تماس تلفنی با ما در ارتباط باشید.' );
 		}
 
-		$log[] = $now;
-		set_transient( $key, $log, HOUR_IN_SECONDS );
+		higer_core_rl_hit( 'contact_ok|' . $ip, HOUR_IN_SECONDS );
 
-		return $ok( $f['success'] );
+		return $done;
+	}
+}
+
+/* صدور توکن تازه برای صفحه‌های کش‌شده (بدون نیاز به بارگذاری مجدد صفحه) */
+if ( ! function_exists( 'higer_contact_token_ajax' ) ) {
+	function higer_contact_token_ajax() {
+		nocache_headers();
+
+		if ( higer_core_rl_hit( 'contact_token|' . higer_core_client_ip(), HOUR_IN_SECONDS ) > 60 ) {
+			wp_send_json_error( null, 429 );
+		}
+
+		wp_send_json_success( array( 'token' => higer_core_form_token( 'higer_contact' ) ) );
+	}
+	if ( function_exists( 'add_action' ) ) {
+		add_action( 'wp_ajax_higer_contact_token', 'higer_contact_token_ajax' );
+		add_action( 'wp_ajax_nopriv_higer_contact_token', 'higer_contact_token_ajax' );
 	}
 }
 
@@ -411,6 +479,8 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 		}
 		$printed = true;
 		$ajax    = function_exists( 'admin_url' ) ? admin_url( 'admin-ajax.php' ) : '/wp-admin/admin-ajax.php';
+		/* اندپوینت صدور توکن تازه برای صفحه‌های کش‌شده (توکن امضاشده) */
+		$token_url = add_query_arg( 'action', 'higer_contact_token', $ajax );
 		ob_start();
 		?>
 <style id="higer-contact-styles">
@@ -440,20 +510,20 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 @media(min-width:1024px){.higer-contact .hc-sec{padding-block:72px}}
 
 /* ---------- نشان‌ها و دکمه‌های مشترک ---------- */
-.higer-contact .hc-kicker{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(217,161,59,.5);background:rgba(255,255,255,.78);color:var(--hc-gold-600);border-radius:9999px;padding:5px 14px;font-size:11px;font-weight:800;line-height:1.6}
+.higer-contact .hc-kicker{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(217,161,59,.5);background:rgba(255,255,255,.78);color:var(--hc-gold-600);border-radius:8px;padding:5px 14px;font-size:13px;font-weight:800;line-height:1.6}
 .higer-contact .hc-kicker.is-dark{background:rgba(7,15,29,.55);color:var(--hc-gold-300);border-color:rgba(217,161,59,.4)}
 .higer-contact .hc-gold-text{background:linear-gradient(175deg,#f8ead0 8%,#e7b95c 35%,#d9a13b 52%,#a86f1c 78%,#e7b95c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .higer-contact .hc-h2{margin-top:12px;font-size:24px}
 @media(min-width:640px){.higer-contact .hc-h2{font-size:30px}}
 .higer-contact .hc-lead{margin-top:10px;font-size:13px;line-height:2;color:var(--hc-navy-700);max-width:42rem}
-.higer-contact :is(a,button).hc-btn-gold{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;overflow:hidden;border:0;border-radius:9999px;padding:13px 24px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hc-navy-900);font-size:13px;font-weight:900;line-height:1.4;white-space:nowrap;box-shadow:0 10px 24px rgba(217,161,59,.35),inset 0 1px 0 rgba(255,255,255,.75);transition:transform .2s,filter .2s}
+.higer-contact :is(a,button).hc-btn-gold{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;overflow:hidden;border:0;border-radius:8px;padding:13px 24px;background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hc-navy-900);font-size:13px;font-weight:900;line-height:1.4;white-space:nowrap;box-shadow:0 10px 24px rgba(217,161,59,.35),inset 0 1px 0 rgba(255,255,255,.75);transition:transform .2s,filter .2s}
 .higer-contact :is(a,button).hc-btn-gold:is(:hover,:focus){background:linear-gradient(180deg,#ecc470 0%,#d9a13b 55%,#c8892a 100%);color:var(--hc-navy-900);transform:translateY(-2px);filter:brightness(1.04)}
 .higer-contact :is(a,button).hc-btn-gold::after{content:"";position:absolute;top:-60%;inset-inline-start:-80%;width:55%;height:220%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-18deg);animation:hc-shimmer 3.6s ease-in-out infinite;pointer-events:none}
 @keyframes hc-shimmer{0%,55%{inset-inline-start:-90%}100%{inset-inline-start:140%}}
 .higer-contact button.hc-btn-gold:disabled{cursor:wait;opacity:.6;transform:none;filter:none}
-.higer-contact a.hc-btn-outline{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(243,217,139,.42);color:var(--hc-gold-300);border-radius:9999px;padding:12px 22px;font-size:13px;font-weight:800;transition:all .25s}
+.higer-contact a.hc-btn-outline{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(243,217,139,.42);color:var(--hc-gold-300);border-radius:8px;padding:12px 22px;font-size:13px;font-weight:800;transition:all .25s}
 .higer-contact a.hc-btn-outline:hover{background:rgba(243,217,139,.1);border-color:rgba(243,217,139,.8);color:var(--hc-gold-200)}
-.higer-contact a.hc-btn-dark{display:inline-flex;align-items:center;gap:8px;border-radius:9999px;background:var(--hc-navy-900);padding:10px 16px;font-size:12px;font-weight:800;color:var(--hc-gold-300);transition:background .25s}
+.higer-contact a.hc-btn-dark{display:inline-flex;align-items:center;gap:8px;border-radius:8px;background:var(--hc-navy-900);padding:10px 16px;font-size:12px;font-weight:800;color:var(--hc-gold-300);transition:background .25s}
 .higer-contact a.hc-btn-dark:hover{background:var(--hc-navy-800);color:var(--hc-gold-300)}
 
 /* ---------- سربرگ ---------- */
@@ -472,7 +542,7 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 @media(min-width:640px){.higer-contact .hc-hero-title{font-size:40px}}
 .higer-contact .hc-hero-sub{margin-top:10px;max-width:640px;font-size:13.5px;line-height:2;color:rgba(248,234,208,.85)}
 .higer-contact .hc-hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:22px}
-.higer-contact .hc-status-card{padding:22px;border-radius:24px;border:1px solid rgba(243,217,139,.28);background:radial-gradient(320px 160px at 90% 0%,rgba(217,161,59,.22),transparent 70%),rgba(7,15,29,.5);box-shadow:0 24px 54px rgba(4,10,22,.42),inset 0 1px 0 rgba(255,255,255,.08)}
+.higer-contact .hc-status-card{padding:22px;border-radius:13px;border:1px solid rgba(243,217,139,.28);background:radial-gradient(320px 160px at 90% 0%,rgba(217,161,59,.22),transparent 70%),rgba(7,15,29,.5);box-shadow:0 24px 54px rgba(4,10,22,.42),inset 0 1px 0 rgba(255,255,255,.08)}
 .higer-contact .hc-status-head{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:800;color:var(--hc-gold-300)}
 .higer-contact .hc-pulse{position:relative;width:10px;height:10px;border-radius:50%;background:#34d399;animation:hc-pulse 1.8s ease-out infinite}
 @keyframes hc-pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}100%{box-shadow:0 0 0 12px rgba(52,211,153,0)}}
@@ -488,15 +558,15 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 .higer-contact .hc-channel-grid{display:grid;gap:14px;grid-template-columns:1fr}
 @media(min-width:640px){.higer-contact .hc-channel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1024px){.higer-contact .hc-channel-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.higer-contact .hc-channel{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--hc-line);border-radius:22px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.1);transition:transform .22s,border-color .22s}
+.higer-contact .hc-channel{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--hc-line);border-radius:12px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.1);transition:transform .22s,border-color .22s}
 .higer-contact .hc-channel:hover{transform:translateY(-3px);border-color:var(--hc-gold-500)}
-.higer-contact .hc-channel-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--hc-navy-900);color:var(--hc-gold-400)}
-.higer-contact .hc-channel-label{font-size:11px;font-weight:800;color:var(--hc-navy-600)}
+.higer-contact .hc-channel-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;background:var(--hc-navy-900);color:var(--hc-gold-400)}
+.higer-contact .hc-channel-label{font-size:13px;font-weight:800;color:var(--hc-navy-600)}
 .higer-contact .hc-channel-value{font-size:15px;font-weight:900;color:var(--hc-navy-900);line-height:1.7;word-break:break-word}
 .higer-contact .hc-channel-value.is-ltr{direction:ltr;unicode-bidi:embed;text-align:right}
 .higer-contact .hc-channel-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--hc-line)}
 .higer-contact .hc-channel-actions a.hc-btn-dark{padding:8px 14px}
-.higer-contact button.hc-copy{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--hc-line);border-radius:9999px;padding:7px 12px;font-size:11px;font-weight:800;color:var(--hc-navy-700);background:var(--hc-cream);transition:border-color .2s,color .2s}
+.higer-contact button.hc-copy{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--hc-line);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:800;color:var(--hc-navy-700);background:var(--hc-cream);transition:border-color .2s,color .2s}
 .higer-contact button.hc-copy:hover{border-color:var(--hc-gold-500);color:var(--hc-gold-600);background:var(--hc-cream)}
 .higer-contact button.hc-copy .hc-copy-done{display:none}
 .higer-contact button.hc-copy.is-done{border-color:var(--hc-ok);color:var(--hc-ok)}
@@ -506,7 +576,7 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 /* ---------- فرم و ستون کناری ---------- */
 .higer-contact .hc-main-grid{display:grid;gap:24px;align-items:start}
 @media(min-width:1024px){.higer-contact .hc-main-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr)}}
-.higer-contact .hc-form-card{position:relative;padding:26px;border:1px solid var(--hc-line);border-radius:26px;background:#fff;box-shadow:0 24px 60px rgba(16,36,62,.08)}
+.higer-contact .hc-form-card{position:relative;padding:26px;border:1px solid var(--hc-line);border-radius:14px;background:#fff;box-shadow:0 24px 60px rgba(16,36,62,.08)}
 @media(min-width:640px){.higer-contact .hc-form-card{padding:32px}}
 .higer-contact .hc-form{position:relative;margin-top:22px}
 .higer-contact .hc-form-grid{display:grid;gap:14px}
@@ -515,7 +585,7 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 .higer-contact .hc-field-full{grid-column:1/-1}
 .higer-contact .hc-field>span{font-size:12px;font-weight:800;color:var(--hc-navy-800)}
 .higer-contact .hc-field>span i{font-style:normal;color:var(--hc-gold-600)}
-.higer-contact .hc-field :is(input,select,textarea){width:100%;margin:0;border:1.5px solid var(--hc-line);border-radius:14px;padding:12px 14px;background:#fffdf6;color:var(--hc-navy-900);font:inherit;font-size:13.5px;font-weight:700;line-height:1.6;box-shadow:none;outline:none;appearance:none;-webkit-appearance:none;transition:border-color .2s,box-shadow .2s}
+.higer-contact .hc-field :is(input,select,textarea){width:100%;margin:0;border:1.5px solid var(--hc-line);border-radius:8px;padding:12px 14px;background:#fffdf6;color:var(--hc-navy-900);font:inherit;font-size:13.5px;font-weight:700;line-height:1.6;box-shadow:none;outline:none;appearance:none;-webkit-appearance:none;transition:border-color .2s,box-shadow .2s}
 .higer-contact .hc-field :is(input,select,textarea):focus{border-color:var(--hc-gold-500);box-shadow:0 0 0 4px rgba(217,161,59,.15)}
 .higer-contact .hc-field :is(input,textarea)::placeholder{color:rgba(43,78,119,.45);font-weight:500}
 .higer-contact .hc-field select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%232b4e77' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:left 14px center;padding-left:38px;cursor:pointer}
@@ -523,13 +593,13 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 .higer-contact .hc-field input[dir="ltr"]{text-align:left}
 .higer-contact .hc-hp{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;opacity:0}
 .higer-contact .hc-form-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding-top:18px;border-top:1px solid var(--hc-line)}
-.higer-contact .hc-form-note{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--hc-navy-600)}
+.higer-contact .hc-form-note{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--hc-navy-600)}
 .higer-contact .hc-form-note .hc-i{color:var(--hc-gold-600)}
-.higer-contact .hc-notice{margin-top:16px;padding:13px 16px;border-radius:14px;border:1px solid;font-size:13px;font-weight:700;line-height:1.9}
+.higer-contact .hc-notice{margin-top:16px;padding:13px 16px;border-radius:8px;border:1px solid;font-size:13px;font-weight:700;line-height:1.9}
 .higer-contact .hc-notice[data-ok="1"]{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}
 .higer-contact .hc-notice[data-ok="0"]{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
 .higer-contact .hc-side{display:grid;gap:16px;align-content:start}
-.higer-contact .hc-map-card{overflow:hidden;border:1px solid var(--hc-line);border-radius:24px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.08)}
+.higer-contact .hc-map-card{overflow:hidden;border:1px solid var(--hc-line);border-radius:13px;background:#fff;box-shadow:0 18px 44px rgba(16,36,62,.08)}
 .higer-contact .hc-map-frame{position:relative;aspect-ratio:4/3;background:var(--hc-navy-900)}
 .higer-contact .hc-map-frame iframe{position:absolute;inset:0;z-index:1;width:100%;height:100%;border:0}
 .higer-contact .hc-map-ph{position:absolute;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;color:var(--hc-cream);background:radial-gradient(420px 220px at 80% 0%,rgba(217,161,59,.22),transparent 70%),linear-gradient(160deg,#0b1a30,#16304f)}
@@ -537,30 +607,30 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 .higer-contact .hc-map-ph>*{position:relative}
 .higer-contact .hc-map-pin{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;border:1px solid rgba(243,217,139,.4);background:rgba(217,161,59,.16);color:var(--hc-gold-300)}
 .higer-contact .hc-map-ph b{font-size:15px;font-weight:900}
-.higer-contact .hc-map-ph small{font-size:11.5px;line-height:1.8;color:rgba(250,247,239,.72);max-width:300px}
+.higer-contact .hc-map-ph small{font-size:13px;line-height:1.8;color:rgba(250,247,239,.72);max-width:300px}
 .higer-contact .hc-map-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;font-size:12px;font-weight:700;color:var(--hc-navy-700)}
 .higer-contact .hc-map-loc{display:inline-flex;align-items:center;gap:6px}
 .higer-contact .hc-map-loc .hc-i{color:var(--hc-gold-600)}
 .higer-contact .hc-map-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-.higer-contact a.hc-map-alt{display:inline-flex;align-items:center;gap:5px;padding:9px 13px;border-radius:9999px;border:1px solid var(--hc-line);background:var(--hc-cream);color:var(--hc-navy-800);font-size:11.5px;font-weight:800;transition:border-color .2s,color .2s}
+.higer-contact a.hc-map-alt{display:inline-flex;align-items:center;gap:5px;padding:9px 13px;border-radius:8px;border:1px solid var(--hc-line);background:var(--hc-cream);color:var(--hc-navy-800);font-size:13px;font-weight:800;transition:border-color .2s,color .2s}
 .higer-contact a.hc-map-alt:hover{border-color:var(--hc-gold-500);color:var(--hc-gold-600)}
-.higer-contact .hc-info-card{padding:22px;border-radius:24px;background:var(--hc-navy-900);color:var(--hc-cream);border:1px solid rgba(243,217,139,.18);box-shadow:0 18px 44px rgba(7,15,29,.3)}
+.higer-contact .hc-info-card{padding:22px;border-radius:13px;background:var(--hc-navy-900);color:var(--hc-cream);border:1px solid rgba(243,217,139,.18);box-shadow:0 18px 44px rgba(7,15,29,.3)}
 .higer-contact .hc-info-card h3{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--hc-gold-300)}
 .higer-contact .hc-hours{margin-top:14px;display:grid;gap:8px}
-.higer-contact .hc-hours li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);font-size:12.5px;font-weight:700}
+.higer-contact .hc-hours li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:7px;background:rgba(255,255,255,.05);font-size:12.5px;font-weight:700}
 .higer-contact .hc-hours li b{color:var(--hc-gold-200);font-weight:900}
 .higer-contact .hc-hours li.is-off{opacity:.6}
 /* متن طلایی روی زمینه روشن (background-clip باید بعد از background دوباره تعریف شود) */
 .higer-contact .hc-gold-text.on-light{background:linear-gradient(175deg,#d9a13b 0%,#c8892a 50%,#a86f1c 100%);-webkit-background-clip:text;background-clip:text}
 
 /* ---------- پیام‌رسان‌ها و شبکه‌های اجتماعی ---------- */
-.higer-contact .hc-messengers{position:relative;overflow:hidden;display:grid;gap:18px;align-items:center;margin-top:14px;padding:22px;border:1px solid rgba(243,217,139,.26);border-radius:24px;background:radial-gradient(520px 220px at 90% 0%,rgba(217,161,59,.2),transparent 70%),linear-gradient(160deg,#0b1a30 0%,#10243e 55%,#16304f 100%);color:var(--hc-cream);box-shadow:0 18px 44px rgba(7,15,29,.22)}
+.higer-contact .hc-messengers{position:relative;overflow:hidden;display:grid;gap:18px;align-items:center;margin-top:14px;padding:22px;border:1px solid rgba(243,217,139,.26);border-radius:13px;background:radial-gradient(520px 220px at 90% 0%,rgba(217,161,59,.2),transparent 70%),linear-gradient(160deg,#0b1a30 0%,#10243e 55%,#16304f 100%);color:var(--hc-cream);box-shadow:0 18px 44px rgba(7,15,29,.22)}
 @media(min-width:1200px){.higer-contact .hc-messengers{grid-template-columns:minmax(0,.8fr) minmax(0,1.7fr);gap:24px;padding:26px 28px}}
 .higer-contact .hc-messengers h2{margin-top:10px;font-size:20px;color:#fff}
 .higer-contact .hc-messengers p{margin-top:6px;font-size:12.5px;line-height:1.95;color:rgba(248,234,208,.8)}
 .higer-contact .hc-messenger-list{display:grid;gap:10px}
 @media(min-width:860px){.higer-contact .hc-messenger-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.higer-contact a.hc-messenger{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid rgba(243,217,139,.2);border-radius:18px;background:rgba(7,15,29,.45);color:var(--hc-cream);transition:border-color .22s,background .22s,transform .22s}
+.higer-contact a.hc-messenger{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid rgba(243,217,139,.2);border-radius:10px;background:rgba(7,15,29,.45);color:var(--hc-cream);transition:border-color .22s,background .22s,transform .22s}
 .higer-contact a.hc-messenger:hover{border-color:rgba(231,185,92,.7);background:rgba(217,161,59,.12);color:var(--hc-cream);transform:translateY(-2px)}
 .higer-contact .hc-messenger-ico{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(243,217,139,.35);background:rgba(217,161,59,.14);color:var(--hc-gold-300)}
 .higer-contact .hc-messenger-text{display:block;flex:1;min-width:0}
@@ -569,18 +639,18 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
 .higer-contact .hc-messenger-arrow{flex:none;color:var(--hc-gold-400);transition:transform .22s}
 .higer-contact a.hc-messenger:hover .hc-messenger-arrow{transform:translateX(-3px)}
 .higer-contact .hc-quick{display:grid;gap:10px}
-.higer-contact a.hc-quick-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--hc-line);border-radius:18px;background:#fff;transition:border-color .2s,transform .2s}
+.higer-contact a.hc-quick-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--hc-line);border-radius:10px;background:#fff;transition:border-color .2s,transform .2s}
 .higer-contact a.hc-quick-item:hover{border-color:var(--hc-gold-500);transform:translateY(-2px)}
-.higer-contact .hc-quick-ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--hc-paper);color:var(--hc-gold-600)}
+.higer-contact .hc-quick-ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:7px;background:var(--hc-paper);color:var(--hc-gold-600)}
 .higer-contact .hc-quick-item b{display:block;font-size:13px;font-weight:900}
-.higer-contact .hc-quick-item small{display:block;font-size:11px;color:var(--hc-navy-600)}
+.higer-contact .hc-quick-item small{display:block;font-size:13px;color:var(--hc-navy-600)}
 .higer-contact .hc-quick-arrow{margin-inline-start:auto;color:var(--hc-gold-500)}
 
 /* ---------- سؤالات پرتکرار ---------- */
 .higer-contact .hc-faq{background:var(--hc-paper)}
 .higer-contact .hc-faq-inner{max-width:56rem;margin-inline:auto}
 .higer-contact .hc-faq-head{text-align:center;margin-bottom:18px}
-.higer-contact details.hc-acc{margin-top:10px;overflow:hidden;border:1px solid var(--hc-line);border-radius:16px;background:#fff}
+.higer-contact details.hc-acc{margin-top:10px;overflow:hidden;border:1px solid var(--hc-line);border-radius:9px;background:#fff}
 .higer-contact details.hc-acc[open]{border-color:rgba(217,161,59,.6);box-shadow:0 14px 30px rgba(16,36,62,.08)}
 .higer-contact .hc-acc summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;cursor:pointer;list-style:none;font-size:14px;font-weight:800;color:var(--hc-navy-900)}
 .higer-contact .hc-acc summary::-webkit-details-marker{display:none}
@@ -596,21 +666,6 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
   window.__higerContactInit = true;
 
   var AJAX_URL = <?php echo wp_json_encode( $ajax ); ?>;
-  var FONTS = [
-    'https://cdn.jsdelivr.net/gh/saraf-io/iransans-font@master/font-face.css',
-    'https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css'
-  ];
-
-  function addFonts() {
-    var head = document.head || document.documentElement;
-    FONTS.forEach(function (href) {
-      if (document.querySelector('link[href="' + href + '"]')) return;
-      var link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = href;
-      head.appendChild(link);
-    });
-  }
 
   function mount(root) {
     if (root.getAttribute('data-hc-mounted')) return;
@@ -656,6 +711,7 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
     /* فرم تماس با AJAX */
     var form = root.querySelector('[data-hc-form]');
     if (!form) return;
+    var TOKEN_URL = <?php echo wp_json_encode( $token_url ); ?>;
     var notice = form.querySelector('[data-hc-notice]');
     var btn = form.querySelector('[data-hc-submit]');
     var btnText = form.querySelector('[data-hc-submit-text]');
@@ -669,6 +725,18 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
     }
 
     function field(name) { return form.querySelector('[name="' + name + '"]'); }
+
+    /* توکن تازه می‌گیریم تا صفحه‌ی کش‌شده هم بعد از گذشت زمان کار کند. */
+    function refreshToken() {
+      if (!window.fetch) return;
+      fetch(TOKEN_URL, { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          var input = field('_hc_token');
+          if (input && res && res.success && res.data && res.data.token) input.value = res.data.token;
+        })
+        .catch(function () {});
+    }
 
     form.addEventListener('submit', function (e) {
       if (!window.fetch || !window.FormData) return; /* حالت کلاسیک بدون جاوااسکریپت */
@@ -701,8 +769,7 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
           showNotice(!!(res && res.ok), (res && res.message) ? res.message : 'پاسخی از سرور دریافت نشد.');
           if (res && res.ok) {
             form.reset();
-            var ts = field('hc_ts');
-            if (ts) ts.value = String(Math.floor(Date.now() / 1000));
+            refreshToken();
           }
         })
         .catch(function () {
@@ -713,7 +780,6 @@ if ( ! function_exists( 'higer_contact_assets' ) ) {
   }
 
   function init() {
-    addFonts();
     Array.prototype.forEach.call(document.querySelectorAll('.higer-contact'), mount);
   }
 
@@ -895,7 +961,7 @@ if ( ! function_exists( 'higer_contact_render' ) ) {
 					<input type="hidden" name="action" value="higer_contact">
 					<input type="hidden" name="_hc_nonce" value="<?php echo esc_attr( wp_create_nonce( 'higer_contact' ) ); ?>">
 					<input type="hidden" name="_hc_back" value="<?php echo esc_url( $back_url ); ?>">
-					<input type="hidden" name="hc_ts" value="<?php echo (int) time(); ?>">
+					<input type="hidden" name="_hc_token" value="<?php echo esc_attr( higer_core_form_token( 'higer_contact' ) ); ?>">
 					<div class="hc-hp" aria-hidden="true"><label>وب‌سایت <input type="text" name="hc_website" tabindex="-1" autocomplete="off"></label></div>
 
 					<div class="hc-form-grid">
