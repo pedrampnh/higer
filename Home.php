@@ -87,7 +87,7 @@ function higer_home_config() {
 			'category_path' => '/product-category/mattress/spring/pocket-spring/',
 		),
 		array(
-			'key' => 'rebond', 'fa' => 'ریباند (بدون فنر)', 'en' => 'Rebounded Foam',
+			'key' => 'rebond', 'fa' => 'ریباند', 'en' => 'Rebounded Foam',
 			'short' => 'ریباند از خرده‌های فوم ساخته می‌شود که با چسب و فشار بالا به یک بلوک متراکم تبدیل شده‌اند. نتیجه هسته‌ای سنگین و سفت است که کمتر فرو می‌رود. فنر ندارد، پس صدایی هم ندارد. برای کسانی مناسب است که سطح خواب محکم را ترجیح می‌دهند.',
 			'ideal' => '',
 			'models' => 'راینو، رومانس',
@@ -106,137 +106,228 @@ function higer_home_config() {
 
 	/* --- داده‌های ثابت تشک‌سنج: قیمت به تومان؛ برخی امتیازها برآوردی‌اند و باید بازبینی شوند --- */
 	$products = array(
-		array( 'id' => 'kangaroo', 'fa' => 'کانگورو', 'en' => 'Kangaroo', 'core' => 'bonnell', 'price' => 11200000,
-			'firm' => 2, 'support' => 4, 'motion' => 2, 'cooling' => 4, 'ortho' => 2,
-			'min' => 55, 'max' => 110, 'warranty' => 1,
-			'pos' => array( 'back', 'stomach' ),
-			'blurb' => '',
+		/* ===== ۱۴ مدل فنری هیگر (مرتب‌شده بر اساس سفتی از نرم‌ترین تا سفت‌ترین) ===== */
+		array(
+			'id' => 'zaster', 'fa' => 'زستر', 'en' => 'Zaster', 'core' => 'bonnell', 'price' => 88000000,
+			'group' => 'spring', 'rank' => 1, 'group_total' => 14,
+			'firm' => 1.0, 'support' => 5, 'motion' => 4, 'cooling' => 5, 'ortho' => 3,
+			'min' => 45, 'max' => 95, 'warranty' => 5,
+			'pos' => array( 'side', 'combo', 'back' ),
+			'feel_name' => 'ارتجاعی فعال فوق‌العاده نرم (نرم‌ترین فنری)',
+			'spine_fit' => 'فرورفتگی آسان شانه در خواب به پهلو؛ ایده‌آل برای اوزان سبک و متوسط جهت تراز افقی ستون فقرات بدون فشار به کتف.',
+			'blurb' => 'نرم‌ترین مدل فنری هیگر با پاسخ‌دهی شناور و لطافت بالا.',
 		),
-		array( 'id' => 'economic', 'fa' => 'اکونومیک', 'en' => 'Economic', 'core' => 'bonnell', 'price' => 14600000,
-			'firm' => 2, 'support' => 4, 'motion' => 2, 'cooling' => 4, 'ortho' => 2,
+		array(
+			'id' => 'amsterdam', 'fa' => 'آمستردام', 'en' => 'Amsterdam', 'core' => 'bonnell', 'price' => 78000000,
+			'group' => 'spring', 'rank' => 2, 'group_total' => 14,
+			'firm' => 1.3, 'support' => 4, 'motion' => 4, 'cooling' => 4, 'ortho' => 3,
+			'min' => 45, 'max' => 100, 'warranty' => 4,
+			'pos' => array( 'side', 'combo', 'back' ),
+			'feel_name' => 'ارتجاعی ابریشمی با نرمی بالا',
+			'spine_fit' => 'پذیرش عمیق برجستگی شانه و لگن؛ مناسب افرادی که خواب سبک به پهلو دارند و کوفتگی عضلانی نمی‌خواهند.',
+			'blurb' => 'دومین مدل نرم فنری با انعطاف‌پذیری دلپذیر و تهویه عالی.',
+		),
+		array(
+			'id' => 'hippo', 'fa' => 'هیپو', 'en' => 'Hippo', 'core' => 'bonnell', 'price' => 55000000,
+			'group' => 'spring', 'rank' => 3, 'group_total' => 14,
+			'firm' => 1.7, 'support' => 4, 'motion' => 4, 'cooling' => 4, 'ortho' => 3,
+			'min' => 50, 'max' => 105, 'warranty' => 4,
+			'pos' => array( 'side', 'back', 'combo' ),
+			'feel_name' => 'ارتجاعی نرم و منعطف با راحتی بالا',
+			'spine_fit' => 'تراز طبیعی مهره‌های پشتی با لایه‌های نرمی متعادل؛ چرخش آسان در خواب بدون ارتعاش ناخواسته.',
+			'blurb' => 'نرمی دلنشین با هسته فنری تقویت‌شده برای استراحت مفاصل.',
+		),
+		array(
+			'id' => 'eldorado', 'fa' => 'الدورادو سوپرلوکس', 'en' => 'Eldorado', 'core' => 'pocket', 'price' => 282000000,
+			'group' => 'spring', 'rank' => 4, 'group_total' => 14,
+			'firm' => 2.0, 'support' => 5, 'motion' => 5, 'cooling' => 4, 'ortho' => 4,
+			'min' => 50, 'max' => 120, 'warranty' => 7,
+			'pos' => array( 'side', 'back', 'combo' ),
+			'feel_name' => 'فنر منفصل پاکتی تطبیقی لوکس',
+			'spine_fit' => 'تفکیک مستقل وزن در هر ناحیه از بدن؛ گودی کمر را به صورت هوشمند پر می‌کند و ستون فقرات را کاملاً صاف نگه می‌دارد.',
+			'blurb' => 'سوپرلوکس‌ترین تشک پاکت اسپرینگ با انطباق میلی‌متری بر قوس مهره‌ها.',
+		),
+		array(
+			'id' => 'kangaroo', 'fa' => 'کانگورو', 'en' => 'Kangaroo', 'core' => 'bonnell', 'price' => 11200000,
+			'group' => 'spring', 'rank' => 5, 'group_total' => 14,
+			'firm' => 2.3, 'support' => 4, 'motion' => 3, 'cooling' => 4, 'ortho' => 3,
+			'min' => 55, 'max' => 110, 'warranty' => 1,
+			'pos' => array( 'back', 'combo', 'side' ),
+			'feel_name' => 'ارتجاعی متعادل با فوم رویی',
+			'spine_fit' => 'پشتیبانی خطی ستون فقرات در خواب ترکیبی؛ تعادل مناسب فرورفتگی و نگهداری لگن.',
+			'blurb' => 'مدل محبوب با سفتی متعادل متمایل به نرم و اقتصادی.',
+		),
+		array(
+			'id' => 'economic', 'fa' => 'اکونومیک', 'en' => 'Economic', 'core' => 'bonnell', 'price' => 14600000,
+			'group' => 'spring', 'rank' => 6, 'group_total' => 14,
+			'firm' => 2.6, 'support' => 4, 'motion' => 3, 'cooling' => 4, 'ortho' => 3,
 			'min' => 55, 'max' => 115, 'warranty' => 1,
 			'pos' => array( 'back', 'stomach', 'combo' ),
-			'blurb' => '',
+			'feel_name' => 'ارتجاعی استاندارد اقتصادی',
+			'spine_fit' => 'تکیه‌گاه ایمن کمری با حداقل افتادگی؛ مناسب برای خواب به پشت و ترکیبی.',
+			'blurb' => 'ساختار بادوام استاندارد برای خواب آسوده و مقرون‌به‌صرفه.',
 		),
-		array( 'id' => 'roxana', 'fa' => 'روکسانا', 'en' => 'Roxana', 'core' => 'bonnell', 'price' => 30000000,
-			'firm' => 2, 'support' => 4, 'motion' => 2, 'cooling' => 3, 'ortho' => 2,
-			'min' => 45, 'max' => 100, 'warranty' => 3,
+		array(
+			'id' => 'roxana', 'fa' => 'روکسانا', 'en' => 'Roxana', 'core' => 'bonnell', 'price' => 30000000,
+			'group' => 'spring', 'rank' => 7, 'group_total' => 14,
+			'firm' => 3.0, 'support' => 4, 'motion' => 3, 'cooling' => 4, 'ortho' => 3,
+			'min' => 55, 'max' => 115, 'warranty' => 3,
 			'pos' => array( 'back', 'combo', 'side' ),
-			'blurb' => '',
+			'feel_name' => 'ارتجاعی با سفتی متوسط طلایی (نقطه تعادل)',
+			'spine_fit' => 'نقطه تعادل بیومکانیکی برای اکثر اوزان استاندارد؛ نگهداری زاویه خنثی ستون فقرات در تمام وضعیت‌ها.',
+			'blurb' => 'متعادل‌ترین تشک فنری هیگر، نه خیلی سفت و نه خیلی نرم.',
 		),
-		array( 'id' => 'roxana-plus', 'fa' => 'روکسانا پلاس', 'en' => 'Roxana+', 'core' => 'bonnell', 'price' => 24000000,
-			'firm' => 4, 'support' => 4, 'motion' => 2, 'cooling' => 3, 'ortho' => 3,
-			'min' => 60, 'max' => 115, 'warranty' => 2,
-			'pos' => array( 'back', 'stomach' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'hammer', 'fa' => 'همر', 'en' => 'Hammer', 'core' => 'bonnell', 'price' => 45000000,
-			'firm' => 4, 'support' => 5, 'motion' => 2, 'cooling' => 3, 'ortho' => 3,
-			'min' => 75, 'max' => 135, 'warranty' => 3,
-			'pos' => array( 'back', 'stomach' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'trust', 'fa' => 'تراست', 'en' => 'Trust', 'core' => 'bonnell', 'price' => 35000000,
-			'firm' => 2, 'support' => 5, 'motion' => 2, 'cooling' => 3, 'ortho' => 3,
+		array(
+			'id' => 'pleasure', 'fa' => 'پلژر', 'en' => 'Pleasure', 'core' => 'bonnell', 'price' => 35000000,
+			'group' => 'spring', 'rank' => 8, 'group_total' => 14,
+			'firm' => 3.3, 'support' => 4, 'motion' => 3, 'cooling' => 4, 'ortho' => 3,
 			'min' => 60, 'max' => 120, 'warranty' => 3,
-			'pos' => array( 'back', 'combo' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'eldorado', 'fa' => 'الدورادو سوپرلوکس', 'en' => 'Eldorado', 'core' => 'pocket', 'price' => 282000000,
-			'firm' => 1, 'support' => 5, 'motion' => 5, 'cooling' => 3, 'ortho' => 4,
-			'min' => 40, 'max' => 130, 'warranty' => 7,
-			'pos' => array( 'side', 'back', 'combo' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'amsterdam', 'fa' => 'آمستردام', 'en' => 'Amsterdam', 'core' => 'bonnell', 'price' => 78000000,
-			'firm' => 1, 'support' => 4, 'motion' => 5, 'cooling' => 4, 'ortho' => 2,
-			'min' => 40, 'max' => 120, 'warranty' => 4,
-			'pos' => array( 'side', 'back', 'combo' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'avatar', 'fa' => 'آواتار', 'en' => 'Avatar', 'core' => 'bonnell', 'price' => 75000000,
-			'firm' => 4, 'support' => 4, 'motion' => 5, 'cooling' => 4, 'ortho' => 2,
-			'min' => 35, 'max' => 105, 'warranty' => 4,
-			'pos' => array( 'side', 'combo' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'zaster', 'fa' => 'زستر', 'en' => 'Zaster', 'core' => 'bonnell', 'price' => 88000000,
-			'firm' => 1, 'support' => 5, 'motion' => 5, 'cooling' => 4, 'ortho' => 3,
-			'min' => 50, 'max' => 125, 'warranty' => 5,
-			'pos' => array( 'back', 'side', 'combo' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'rhino', 'fa' => 'راینو', 'en' => 'Rhino', 'core' => 'rebond', 'price' => 63000000,
-			'firm' => 5, 'support' => 5, 'motion' => 5, 'cooling' => 3, 'ortho' => 5,
-			'min' => 70, 'max' => 160, 'warranty' => 4,
-			'pos' => array( 'back', 'stomach' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'romance', 'fa' => 'رومانس', 'en' => 'Romance', 'core' => 'rebond', 'price' => 78000000,
-			'firm' => 4, 'support' => 5, 'motion' => 5, 'cooling' => 3, 'ortho' => 5,
-			'min' => 55, 'max' => 140, 'warranty' => 4,
 			'pos' => array( 'back', 'combo', 'side' ),
-			'blurb' => '',
+			'feel_name' => 'ارتجاعی پایدار با لایه راحتی تقویت‌شده',
+			'spine_fit' => 'تثبیت لگن و جلوگیری از فرورفتگی زیاد؛ مهره‌های کمری را در ارتفاع ارگونومیک صحیح حفظ می‌کند.',
+			'blurb' => 'سفتی متوسط با حس تکیه‌گاه محکم‌تر و رهایی از دردهای عضلانی.',
 		),
-		array( 'id' => 'climax', 'fa' => 'کلایمکس', 'en' => 'Climax', 'core' => 'bonnell', 'price' => 55000000,
-			'firm' => 1, 'support' => 4, 'motion' => 5, 'cooling' => 3, 'ortho' => 4,
-			'min' => 55, 'max' => 130, 'warranty' => 4,
-			'pos' => array( 'back', 'side' ),
-			'blurb' => '',
-		),
-		array( 'id' => 'hippo', 'fa' => 'هیپو', 'en' => 'Hippo', 'core' => 'bonnell', 'price' => 55000000,
-			'firm' => 2, 'support' => 4, 'motion' => 5, 'cooling' => 3, 'ortho' => 4,
-			'min' => 50, 'max' => 125, 'warranty' => 4,
+		array(
+			'id' => 'climax', 'fa' => 'کلایمکس', 'en' => 'Climax', 'core' => 'bonnell', 'price' => 55000000,
+			'group' => 'spring', 'rank' => 9, 'group_total' => 14,
+			'firm' => 3.6, 'support' => 5, 'motion' => 3, 'cooling' => 4, 'ortho' => 4,
+			'min' => 65, 'max' => 125, 'warranty' => 4,
 			'pos' => array( 'back', 'side', 'combo' ),
-			'blurb' => '',
+			'feel_name' => 'ارتجاعی مستحکم با پایداری دینامیک',
+			'spine_fit' => 'ایجاد تراز محکم بدون حس خشکی؛ ایده‌آل برای خواب به پشت و کسانی که احساس تکیه‌گاه قوی را دوست دارند.',
+			'blurb' => 'پایداری مکانیکی قوی برای حفظ فرم بدن در استراحت‌های طولانی.',
 		),
-		array( 'id' => 'knight', 'fa' => 'نایت', 'en' => 'Knight', 'core' => 'foam', 'price' => 14600000,
-			'firm' => 5, 'support' => 4, 'motion' => 5, 'cooling' => 2, 'ortho' => 3,
-			'min' => 45, 'max' => 110, 'warranty' => 1,
+		array(
+			'id' => 'pleasure-plus', 'fa' => 'پلژر پلاس', 'en' => 'Pleasure+', 'core' => 'bonnell', 'price' => 45000000,
+			'group' => 'spring', 'rank' => 10, 'group_total' => 14,
+			'firm' => 3.9, 'support' => 5, 'motion' => 3, 'cooling' => 4, 'ortho' => 4,
+			'min' => 65, 'max' => 125, 'warranty' => 3,
 			'pos' => array( 'back', 'stomach', 'combo' ),
-			'blurb' => '',
+			'feel_name' => 'ارتجاعی مستحکم پلاس با لایه‌های فشرده',
+			'spine_fit' => 'استحکام بالا در بخش میانی برای ممانعت از قوس بیش‌ازحد گودی کمر به سمت پایین در اوزان متوسط به بالا.',
+			'blurb' => 'نسخه تقویت‌شده پلژر با لایه‌بندی متراکم‌تر و تحمل وزن بیشتر.',
 		),
-		array( 'id' => 'queen', 'fa' => 'کوئین', 'en' => 'Queen', 'core' => 'foam', 'price' => 19300000,
-			'firm' => 5, 'support' => 4, 'motion' => 5, 'cooling' => 3, 'ortho' => 3,
-			'min' => 40, 'max' => 110, 'warranty' => 2,
-			'pos' => array( 'back', 'side', 'combo' ),
-			'blurb' => '',
+		array(
+			'id' => 'trust', 'fa' => 'تراست', 'en' => 'Trust', 'core' => 'bonnell', 'price' => 35000000,
+			'group' => 'spring', 'rank' => 11, 'group_total' => 14,
+			'firm' => 4.2, 'support' => 5, 'motion' => 3, 'cooling' => 3, 'ortho' => 4,
+			'min' => 70, 'max' => 130, 'warranty' => 3,
+			'pos' => array( 'back', 'stomach', 'combo' ),
+			'feel_name' => 'ارتجاعی سفت و مقاوم ارتوپدیک',
+			'spine_fit' => 'پشتیبانی ساختاریافته برای وزن‌های بالا؛ جلوگیری قاطع از فرورفتگی لگن در طول ساعات خواب.',
+			'blurb' => 'مدلی قابل اعتماد با ساختار سفت و مقاوم برای محافظت از اسکلت بدن.',
 		),
-		array( 'id' => 'queen-plus', 'fa' => 'کوئین پلاس', 'en' => 'Queen+', 'core' => 'foam', 'price' => 28000000,
-			'firm' => 5, 'support' => 4, 'motion' => 5, 'cooling' => 3, 'ortho' => 4,
-			'min' => 40, 'max' => 115, 'warranty' => 3,
+		array(
+			'id' => 'roxana-plus', 'fa' => 'روکسانا پلاس', 'en' => 'Roxana+', 'core' => 'bonnell', 'price' => 24000000,
+			'group' => 'spring', 'rank' => 12, 'group_total' => 14,
+			'firm' => 4.5, 'support' => 5, 'motion' => 3, 'cooling' => 3, 'ortho' => 4,
+			'min' => 75, 'max' => 135, 'warranty' => 2,
+			'pos' => array( 'back', 'stomach' ),
+			'feel_name' => 'ارتجاعی فشرده متراکم و سفت',
+			'spine_fit' => 'حفظ راستای کاملاً مستقیم ستون فقرات در خواب به شکم و پشت؛ بدون افتادگی زیر وزن‌های سنگین.',
+			'blurb' => 'سفتی ارتوپدی فنری با دوام فوق‌العاده و مقاومت در برابر گودی.',
+		),
+		array(
+			'id' => 'avatar', 'fa' => 'آواتار', 'en' => 'Avatar', 'core' => 'bonnell', 'price' => 75000000,
+			'group' => 'spring', 'rank' => 13, 'group_total' => 14,
+			'firm' => 4.8, 'support' => 5, 'motion' => 3, 'cooling' => 4, 'ortho' => 4,
+			'min' => 75, 'max' => 140, 'warranty' => 4,
+			'pos' => array( 'back', 'stomach', 'combo' ),
+			'feel_name' => 'ارتجاعی بسیار سفت سوپراستحکام',
+			'spine_fit' => 'تکیه‌گاه سنگین فنری با مقاومت حداکثری؛ کمترین میزان انحنای ناخواسته برای اوزان سنگین و گودی کمر.',
+			'blurb' => 'دومین مدل سفت فنری هیگر با پایداری اسکلتی فوق‌العاده بالا.',
+		),
+		array(
+			'id' => 'hammer', 'fa' => 'همر', 'en' => 'Hammer', 'core' => 'bonnell', 'price' => 45000000,
+			'group' => 'spring', 'rank' => 14, 'group_total' => 14,
+			'firm' => 5.0, 'support' => 5, 'motion' => 2, 'cooling' => 4, 'ortho' => 5,
+			'min' => 80, 'max' => 150, 'warranty' => 3,
+			'pos' => array( 'back', 'stomach' ),
+			'feel_name' => 'سفت‌ترین فنری هیگر (فوق‌العاده سفت ارتوپدی)',
+			'spine_fit' => 'سفت‌ترین مدل فنری هیگر؛ سطح تخت و محکم ارتوپدی بدون کوچک‌ترین افتادگی لگن، مناسب وزن‌های بالای ۱۰۰ کیلوگرم.',
+			'blurb' => 'سفت‌ترین مدل فنری هیگر با قدرت تحمل بالا برای طرفداران بستر مستحکم.',
+		),
+
+		/* ===== ۸ مدل بدون فنر هیگر (فوم و ریباند — مرتب‌شده بر اساس سفتی از نرم‌ترین تا سفت‌ترین) ===== */
+		array(
+			'id' => 'avina', 'fa' => 'آوینا', 'en' => 'Avina', 'core' => 'foam', 'price' => 55000000,
+			'group' => 'foam', 'rank' => 1, 'group_total' => 8,
+			'firm' => 1.8, 'support' => 4, 'motion' => 5, 'cooling' => 4, 'ortho' => 3,
+			'min' => 40, 'max' => 90, 'warranty' => 3,
 			'pos' => array( 'side', 'back', 'combo' ),
-			'blurb' => '',
+			'feel_name' => 'فوم قالب‌گیرنده نرم (نرم‌ترین بدون فنر)',
+			'spine_fit' => 'تطبیق عمیق و تدریجی با فرم شانه در خواب به پهلو؛ تسکین کامل نقاط فشار مفاصل بدون تکان و لرزش.',
+			'blurb' => 'نرم‌ترین مدل فومی هیگر با حس آغوش فوم و خواب آرام بدون ارتعاش.',
 		),
-		array( 'id' => 'umea', 'fa' => 'اومئا', 'en' => 'Umea', 'core' => 'foam', 'price' => 27200000,
-			'firm' => 5, 'support' => 3, 'motion' => 5, 'cooling' => 4, 'ortho' => 2,
-			'min' => 30, 'max' => 85, 'warranty' => 3,
-			'pos' => array( 'side', 'combo' ),
-			'blurb' => '',
+		array(
+			'id' => 'helsa', 'fa' => 'هلسا', 'en' => 'Helsa', 'core' => 'foam', 'price' => 88000000,
+			'group' => 'foam', 'rank' => 2, 'group_total' => 8,
+			'firm' => 2.3, 'support' => 5, 'motion' => 5, 'cooling' => 4, 'ortho' => 4,
+			'min' => 45, 'max' => 100, 'warranty' => 5,
+			'pos' => array( 'side', 'back', 'combo' ),
+			'feel_name' => 'فوم ارگونومیک با نرمی دلپذیر و سکون کامل',
+			'spine_fit' => 'پر کردن آرام گودی کمر با فوم متراکم؛ توزیع یکنواخت بار بدن بدون ایجاد فشار موضعی بر دیسک‌ها.',
+			'blurb' => 'لوکس‌ترین تشک فومی هیگر با انطباق بالا و صفر شدن ارتعاش حرکتی.',
 		),
-		array( 'id' => 'avina', 'fa' => 'آوینا', 'en' => 'Avina', 'core' => 'foam', 'price' => 55000000,
-			'firm' => 4, 'support' => 4, 'motion' => 5, 'cooling' => 4, 'ortho' => 3,
-			'min' => 40, 'max' => 115, 'warranty' => 3,
-			'pos' => array( 'back', 'side', 'combo' ),
-			'blurb' => '',
+		array(
+			'id' => 'romance', 'fa' => 'رومانس', 'en' => 'Romance', 'core' => 'rebond', 'price' => 78000000,
+			'group' => 'foam', 'rank' => 3, 'group_total' => 8,
+			'firm' => 2.9, 'support' => 5, 'motion' => 5, 'cooling' => 3, 'ortho' => 5,
+			'min' => 55, 'max' => 115, 'warranty' => 4,
+			'pos' => array( 'side', 'back', 'combo' ),
+			'feel_name' => 'ترکیب ریباند و فوم متعادل ارتوپدیک',
+			'spine_fit' => 'حس پایداری بدون ارتعاش همزمان با لایه‌های نرمی؛ حفظ خط افقی ستون فقرات در خواب به پهلو و پشت.',
+			'blurb' => 'تعادل عالی هسته ریباند و لایه‌های راحتی فوم برای سلامت دیسک کمر.',
 		),
-		array( 'id' => 'helsa', 'fa' => 'هلسا', 'en' => 'Helsa', 'core' => 'foam', 'price' => 88000000,
-			'firm' => 4, 'support' => 5, 'motion' => 5, 'cooling' => 4, 'ortho' => 4,
-			'min' => 45, 'max' => 125, 'warranty' => 5,
-			'pos' => array( 'back', 'side', 'combo' ),
-			'blurb' => '',
+		array(
+			'id' => 'queen-plus', 'fa' => 'کوئین پلاس', 'en' => 'Queen+', 'core' => 'foam', 'price' => 28000000,
+			'group' => 'foam', 'rank' => 4, 'group_total' => 8,
+			'firm' => 3.5, 'support' => 4, 'motion' => 5, 'cooling' => 3, 'ortho' => 4,
+			'min' => 55, 'max' => 120, 'warranty' => 3,
+			'pos' => array( 'back', 'combo', 'side' ),
+			'feel_name' => 'فوم دانسیته بالا با سفتی متوسط',
+			'spine_fit' => 'تکیه‌گاه پایدار و تسکین‌دهنده عضلانی؛ کنترل فرورفتگی لگن و حفظ انحنای طبیعی S شکل مهره‌ها.',
+			'blurb' => 'سفتی متوسط فومی با تکیه‌گاه یکپارچه و بدون هیچ‌گونه فنریت.',
 		),
-		array( 'id' => 'pleasure', 'fa' => 'پلژر', 'en' => 'Pleasure', 'core' => 'bonnell', 'price' => 35000000,
-			'firm' => 2, 'support' => 4, 'motion' => 5, 'cooling' => 4, 'ortho' => 3,
-			'min' => 35, 'max' => 100, 'warranty' => 3,
-			'pos' => array( 'side', 'back' ),
-			'blurb' => '',
+		array(
+			'id' => 'knight', 'fa' => 'نایت', 'en' => 'Knight', 'core' => 'foam', 'price' => 14600000,
+			'group' => 'foam', 'rank' => 5, 'group_total' => 8,
+			'firm' => 4.0, 'support' => 4, 'motion' => 5, 'cooling' => 3, 'ortho' => 4,
+			'min' => 60, 'max' => 125, 'warranty' => 1,
+			'pos' => array( 'back', 'stomach', 'combo' ),
+			'feel_name' => 'فوم سنگین مستحکم و سفت',
+			'spine_fit' => 'مقاومت بالا در برابر تغییر شکل؛ جلوگیری از خمیدگی ستون فقرات در خواب طولانی‌مدت برای اوزان متوسط و بالا.',
+			'blurb' => 'بستر فومی سفت و بادوام با جذب کامل ضربه و سکون مطلق.',
 		),
-		array( 'id' => 'pleasure-plus', 'fa' => 'پلژر پلاس', 'en' => 'Pleasure+', 'core' => 'bonnell', 'price' => 45000000,
-			'firm' => 2, 'support' => 4, 'motion' => 5, 'cooling' => 4, 'ortho' => 3,
-			'min' => 35, 'max' => 105, 'warranty' => 3,
-			'pos' => array( 'side', 'combo' ),
-			'blurb' => '',
+		array(
+			'id' => 'umea', 'fa' => 'اومئا', 'en' => 'Umea', 'core' => 'foam', 'price' => 27200000,
+			'group' => 'foam', 'rank' => 6, 'group_total' => 8,
+			'firm' => 4.4, 'support' => 4, 'motion' => 5, 'cooling' => 3, 'ortho' => 4,
+			'min' => 65, 'max' => 130, 'warranty' => 3,
+			'pos' => array( 'back', 'stomach', 'combo' ),
+			'feel_name' => 'فوم فشرده ارتوپدیک سفت',
+			'spine_fit' => 'سطح خواب کنترل‌شده و مقاوم در برابر افتادگی؛ مناسب افراد حساس به تکیه‌گاه محکم کمری.',
+			'blurb' => 'تراکم بالای فوم برای پیشگیری از افتادگی کمر و تسکین دردهای موضعی.',
+		),
+		array(
+			'id' => 'rhino', 'fa' => 'راینو', 'en' => 'Rhino', 'core' => 'rebond', 'price' => 63000000,
+			'group' => 'foam', 'rank' => 7, 'group_total' => 8,
+			'firm' => 4.8, 'support' => 5, 'motion' => 5, 'cooling' => 3, 'ortho' => 5,
+			'min' => 70, 'max' => 150, 'warranty' => 4,
+			'pos' => array( 'back', 'stomach' ),
+			'feel_name' => 'هسته ریباند ارتوپدی فوق متراکم',
+			'spine_fit' => 'تراکم بسیار بالای ریباند برای حداکثر حفاظت از مهره‌های آسیب‌دیده؛ بدون تغییر شکل زیر وزن‌های بالا.',
+			'blurb' => 'سخت‌ترین هسته ریباندی هیگر، مناسب دیسک کمر حاد و اوزان سنگین.',
+		),
+		array(
+			'id' => 'queen', 'fa' => 'کوئین', 'en' => 'Queen', 'core' => 'foam', 'price' => 19300000,
+			'group' => 'foam', 'rank' => 8, 'group_total' => 8,
+			'firm' => 5.0, 'support' => 5, 'motion' => 5, 'cooling' => 3, 'ortho' => 5,
+			'min' => 75, 'max' => 145, 'warranty' => 2,
+			'pos' => array( 'back', 'stomach' ),
+			'feel_name' => 'سفت‌ترین بدون فنر هیگر (فوق‌العاده سفت ارتوپدی)',
+			'spine_fit' => 'سفت‌ترین بستر بدون فنر هیگر؛ کاملاً تخت و مستحکم جهت ثابت نگه‌داشتن زوایای اسکلتی و جلوگیری مطلق از قوس مهره‌ها.',
+			'blurb' => 'سفت‌ترین تشک فومی هیگر با سطح تخت و تکیه‌گاه بسیار متراکم ارتوپدی.',
 		),
 	);
 
@@ -372,11 +463,16 @@ if ( ! function_exists( 'higer_home_render' ) ) {
 		foreach ( $higer_products as $p ) {
 			$js_products[] = array(
 				'id' => $p['id'], 'fa' => $p['fa'], 'en' => $p['en'], 'core' => $p['core'],
-				'startPrice' => (int) $p['price'], 'firm' => (int) $p['firm'], 'support' => (int) $p['support'],
+				'startPrice' => (int) $p['price'], 'firm' => (float) $p['firm'], 'support' => (int) $p['support'],
 				'motion' => (int) $p['motion'], 'cooling' => (int) $p['cooling'], 'ortho' => (int) $p['ortho'],
 				'idealMin' => (int) $p['min'], 'idealMax' => (int) $p['max'],
 				'warranty' => (int) $p['warranty'], 'positions' => $p['pos'],
 				'badge' => isset( $p['badge'] ) ? $p['badge'] : '', 'blurb' => $p['blurb'],
+				'group' => isset( $p['group'] ) ? $p['group'] : ( in_array( $p['core'], array( 'bonnell', 'pocket' ), true ) ? 'spring' : 'foam' ),
+				'rank' => isset( $p['rank'] ) ? (int) $p['rank'] : 1,
+				'groupTotal' => isset( $p['group_total'] ) ? (int) $p['group_total'] : 14,
+				'feelName' => isset( $p['feel_name'] ) ? $p['feel_name'] : '',
+				'spineFit' => isset( $p['spine_fit'] ) ? $p['spine_fit'] : '',
 			);
 		}
 		$js_config = array(
@@ -757,6 +853,57 @@ if ( ! function_exists( 'higer_home_render' ) ) {
 @keyframes hg-fade-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 .hg-fade-up{animation:hg-fade-up .55s cubic-bezier(.22,1,.36,1) both}
 @media(prefers-reduced-motion:reduce){.higer-home *,.higer-home *::before,.higer-home *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* بیومکانیک و تراز ستون فقرات */
+.hg-spine-grid{display:grid;grid-template-columns:1fr;gap:1.25rem;margin-top:2.5rem}
+@media(min-width:768px){.hg-spine-grid{grid-template-columns:repeat(3,1fr)}}
+.hg-spine-card{background:#fff;border-radius:1rem;padding:1.5rem;border:1px solid var(--hg-line);display:flex;flex-direction:column;gap:.75rem;position:relative;transition:transform .2s ease,box-shadow .2s ease}
+.hg-spine-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(16,36,62,.08)}
+.hg-spine-card.is-ideal{border-color:var(--hg-gold-500);box-shadow:0 10px 30px rgba(217,161,59,.18);background:linear-gradient(180deg,#fff 0%,#fdfbf7 100%)}
+.hg-spine-visual{background:var(--hg-navy-950);border-radius:.75rem;padding:1rem;position:relative;overflow:hidden;border:1px solid rgba(217,161,59,.25);min-height:220px;display:flex;align-items:center;justify-content:center}
+@media(min-width:768px){.hg-spine-visual{min-height:280px}}
+.hg-spine-svg{width:100%;height:auto;display:block}
+.hg-spine-img{width:100%;height:auto;display:block;border-radius:.75rem}
+.hg-spine-badge{position:absolute;top:.5rem;right:.5rem;font-size:.65rem;font-weight:800;padding:.2rem .6rem;border-radius:9999px}
+.hg-spine-badge.is-warn{background:rgba(224,122,95,.2);color:#e07a5f;border:1px solid rgba(224,122,95,.4)}
+.hg-spine-badge.is-success{background:rgba(56,176,0,.2);color:#38b000;border:1px solid rgba(56,176,0,.4)}
+.hg-spine-card h3{font-size:.95rem;font-weight:800;color:var(--hg-navy-900);margin:0}
+.hg-spine-card p{font-size:.8rem;line-height:1.8;color:var(--hg-navy-700);margin:0}
+.hg-dual-behavior{display:grid;grid-template-columns:1fr;gap:1.25rem;margin-top:2rem}
+@media(min-width:768px){.hg-dual-behavior{grid-template-columns:repeat(2,1fr)}}
+.hg-behavior-box{background:var(--hg-paper);border:1px solid var(--hg-line);border-radius:1rem;padding:1.5rem;display:flex;flex-direction:column;gap:.75rem}
+.hg-behavior-box.is-spring{border-inline-start:4px solid var(--hg-gold-500)}
+.hg-behavior-box.is-foam{border-inline-start:4px solid var(--hg-navy-700)}
+.hg-behavior-head{display:flex;align-items:center;gap:.75rem}
+.hg-behavior-icon{font-size:1.75rem;line-height:1}
+.hg-behavior-head h3{font-size:1.05rem;font-weight:900;margin:0;color:var(--hg-navy-900)}
+.hg-behavior-head small{font-size:.75rem;color:var(--hg-gold-600);font-weight:700}
+.hg-behavior-box p{font-size:.82rem;line-height:1.85;color:var(--hg-navy-800);margin:0}
+.hg-behavior-fit{display:inline-block;margin-top:auto;font-size:.76rem;font-weight:700;color:var(--hg-navy-900);background:rgba(255,255,255,.7);padding:.4rem .75rem;border-radius:.5rem;border:1px solid var(--hg-line)}
+
+/* استایل‌های تکمیلی تشک‌سنج برای تراز ستون فقرات */
+.hf-spine-hint-box{background:rgba(217,161,59,.12);border:1px solid rgba(217,161,59,.35);border-radius:.75rem;padding:.85rem 1rem;margin-bottom:1.25rem}
+.hf-spine-hint-text{font-size:.82rem;color:var(--hg-navy-900);line-height:1.75;display:flex;align-items:flex-start;gap:.5rem}
+.hf-spine-hint-text svg{flex-shrink:0;margin-top:.2rem;color:var(--hg-gold-600)}
+.hf-firm-badge{display:block;font-size:.65rem;color:var(--hg-gold-600);font-weight:800;margin-bottom:.25rem}
+.hf-firm-choice.is-suggested{border-color:var(--hg-gold-500)!important;background:rgba(217,161,59,.08)!important}
+.hf-rank-tag{display:inline-flex;align-items:center;font-size:.68rem;font-weight:800;background:var(--hg-paper);color:var(--hg-navy-900);padding:.2rem .6rem;border-radius:9999px;border:1px solid var(--hg-line)}
+.hf-feel-tag{display:inline-flex;align-items:center;font-size:.68rem;font-weight:700;background:rgba(16,36,62,.06);color:var(--hg-navy-700);padding:.2rem .6rem;border-radius:9999px}
+.hf-spine-fit-badge{margin-top:.6rem;font-size:.78rem;line-height:1.7;color:var(--hg-navy-800);background:#fff;border:1px solid var(--hg-line);border-radius:.5rem;padding:.5rem .75rem;display:flex;align-items:flex-start;gap:.4rem}
+.hf-spine-fit-badge svg{color:#2a9d8f;flex-shrink:0;margin-top:.2rem}
+
+/* بخش اسطوره‌شناسی تشک طبی */
+.hg-myth-grid{display:grid;grid-template-columns:1fr;gap:1.25rem;margin-top:2.5rem}
+@media(min-width:768px){.hg-myth-grid{grid-template-columns:repeat(2,1fr)}}
+.hg-myth-card{border-radius:1rem;padding:1.5rem;display:flex;flex-direction:column;gap:.85rem;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.05)}
+.hg-myth-card.is-myth{border-color:rgba(248,113,113,.45);background:linear-gradient(180deg,rgba(127,29,29,.35),rgba(127,29,29,.15))}
+.hg-myth-card.is-real{border-color:rgba(217,161,59,.5);background:linear-gradient(180deg,rgba(217,161,59,.15),rgba(217,161,59,.05))}
+.hg-myth-head b{font-size:.95rem;font-weight:900}
+.hg-myth-card.is-myth .hg-myth-head b{color:#fca5a5}
+.hg-myth-card.is-real .hg-myth-head b{color:var(--hg-gold-300)}
+.hg-myth-card p{margin:0;font-size:.82rem;line-height:1.95;color:rgba(250,247,239,.9)}
+.hg-myth-note{font-size:.76rem!important;line-height:1.9!important;color:rgba(250,247,239,.75)!important;padding-inline-start:.75rem;border-inline-start:3px solid rgba(217,161,59,.5)}
+.hg-myth-card.is-myth .hg-myth-note{border-inline-start-color:rgba(248,113,113,.6);color:rgba(254,202,202,.8)!important}
 </style>
 <!-- ===== هیرو ===== -->
 <?php if ( ! $only_finder ) : ?>
@@ -794,6 +941,119 @@ if ( ! function_exists( 'higer_home_render' ) ) {
 </section>
 
 <?php if ( ! $only_finder ) : ?>
+<!-- ===== اسطوره‌شناسی «تشک طبی» و تراز افقی ستون فقرات ===== -->
+<section class="hg-midnight hg-sec" id="hg-spine-alignment">
+	<div class="hg-wrap">
+		<span class="hg-kicker on-dark">
+			<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+			باور غلط رایج درباره تشک «طبی»
+		</span>
+		<h2 class="hg-h2" style="color:var(--hg-cream)">
+			<s style="opacity:.6;color:#f87171">تشک طبی = سفت و بدون فنر؟</s><br>
+			<span class="hg-gold-text">طبی بودن تشک برای هر شخص متفاوت است.</span>
+		</h2>
+		<p class="hg-lead" style="color:rgba(250,247,239,.85);max-width:56rem">
+			مردم تصور می‌کنند تشک «طبی» باید سفت، تخت و بی‌فنر باشد. <b style="color:var(--hg-gold-300)">این یک باور غلط و گاه آسیب‌رسان است.</b>
+			هیچ تشکی فی‌نفسه طبی نیست. تشکی برای <b style="color:var(--hg-gold-300)">شما</b> طبی است که بتواند
+			ستون فقرات <b style="color:var(--hg-gold-300)">شما</b> را با وزن و وضعیت خواب <b style="color:var(--hg-gold-300)">شما</b>،
+			تمام ۸ ساعت خواب در یک راستای کاملاً افقی و خنثی نگه دارد. همین تشکی که برای فردی درمانگر است،
+			می‌تواند برای فردی دیگر علت اصلی کمردرد و آسیب دیسک باشد.
+		</p>
+
+		<!-- Myth vs Reality box -->
+		<div class="hg-myth-grid">
+			<div class="hg-myth-card is-myth">
+				<div class="hg-myth-head"><b>❌ باور غلط و خطرناک</b></div>
+				<p>«تشک سالم و طبی باید سفت، تخت و بدون فنر باشد. نرم بودن تشک عامل کمردرد است.»</p>
+				<p class="hg-myth-note">فرد ۵۰ کیلوگرمی که به پهلو می‌خوابد، روی تشک سفت هرگز شانه‌اش فرو نمی‌رود. ستون فقراتش تمام شب کمانه می‌کند و صبح با گردن‌درد و کوفتگی شانه بیدار می‌شود. همان تشک به‌اصطلاح «طبی» دقیقاً عامل درد اوست.</p>
+			</div>
+			<div class="hg-myth-card is-real">
+				<div class="hg-myth-head"><b>✅ اصل طلایی مهندسی خواب هیگر</b></div>
+				<p>طبی بودن، یک تعامل سه‌جانبه است: وزن شما + وضعیت خواب شما + میزان مقاومت لایه‌های تشک.</p>
+				<p class="hg-myth-note">شانه و لگن باید به‌اندازه وزن شما در تشک فرو روند، گودی کمر با هسته پر شود، و ستون فقرات در تمام طول شب <b>موازی سطح زمین</b> بماند. خواه این کار با فنر، خواه با فوم، خواه با ریباند انجام شود.</p>
+			</div>
+		</div>
+
+		<!-- مقایسه تصویری سه حالت خواب بر اساس ارگونومی -->
+		<div class="hg-spine-grid">
+			<div class="hg-spine-card is-bad">
+				<div class="hg-spine-visual">
+					<img src="/images/spine/too-firm-side.svg" alt="تشک بیش از حد سفت - باریش ستون فقرات به بالا" class="hg-spine-img" aria-label="تشک بیش از حد سフト"/>
+						<!-- تشک تخت بدون فرورفتگی -->
+						<rect x="10" y="55" width="220" height="28" rx="3" fill="#183250" stroke="#2b4e77" stroke-width="2"/>
+						<!-- بدن با شانه و لگن مسدود شده -->
+						<path d="M25 45 Q50 35 75 35 Q105 22 135 36 Q165 35 195 45" stroke="#e07a5f" stroke-width="3" stroke-linecap="round"/>
+						<!-- انحنای ستون فقرات به سمت بالا -->
+						<path d="M35 32 Q105 16 185 32" stroke="#e07a5f" stroke-width="2.5" stroke-dasharray="4 3"/>
+					</svg>
+					<span class="hg-spine-badge is-warn">تشک بیش از حد سفت</span>
+				</div>
+				<h3>کمانه کردن ستون فقرات به سمت بالا</h3>
+				<p>شانه و لگن نمی‌توانند در لایه‌های تشک فروروند. گودی کمر خالی مانده و ستون فقرات به سمت بالا قوس برمی‌دارد؛ علت اصلی کوفتگی کتف، گرفتگی گردن و درد شانه پس از بیداری.</p>
+			</div>
+
+			<div class="hg-spine-card is-ideal">
+				<div class="hg-spine-visual">
+					<img src="/images/spine/ideal-side.svg" alt="تراز ایده‌آل ستون فقرات - خواب به پهلو" class="hg-spine-img" aria-label="تراز ایده‌آل ارگونومیک هیگر"/>
+						<!-- تشک با فرورفتگی مناسب شانه و لگن -->
+						<path d="M10 52 Q45 52 65 64 Q85 52 115 52 Q140 52 155 62 Q175 52 230 52 L230 84 L10 84 Z" fill="#183250" stroke="#d9a13b" stroke-width="2"/>
+						<!-- خط افقی راستای ستون فقرات -->
+						<line x1="25" y1="40" x2="215" y2="40" stroke="#38b000" stroke-width="3.5" stroke-linecap="round"/>
+						<circle cx="45" cy="40" r="3.2" fill="#38b000"/>
+						<circle cx="95" cy="40" r="3.2" fill="#38b000"/>
+						<circle cx="145" cy="40" r="3.2" fill="#38b000"/>
+						<circle cx="195" cy="40" r="3.2" fill="#38b000"/>
+					</svg>
+					<span class="hg-spine-badge is-success">تراز ایده‌آل هیگر (خط افقی)</span>
+				</div>
+				<h3>راستای کاملاً افقی و خنثی ستون فقرات</h3>
+				<p>شانه و لگن متناسب با وزن شما فرو می‌روند، گودی کمر با هسته تشک پر می‌شود و مهره‌ها کاملاً موازی با سطح زمین قرار می‌گیرند؛ عضلات در خواب عمیق به رهایی کامل می‌رسند.</p>
+			</div>
+
+			<div class="hg-spine-card is-bad">
+				<div class="hg-spine-visual">
+					<img src="/images/spine/too-soft-side.svg" alt="تشک بیش از حد نرم - افتادگی لگن و ستون فقرات" class="hg-spine-img" aria-label="تشک بیش از حد نرم"/>
+						<!-- تشک با فرورفتگی شدید و گودافتادگی لگن -->
+						<path d="M10 52 Q70 52 115 78 Q160 52 230 52 L230 84 L10 84 Z" fill="#183250" stroke="#2b4e77" stroke-width="2"/>
+						<!-- افتادگی ستون فقرات شبیه ننو -->
+						<path d="M25 38 Q115 68 215 38" stroke="#e07a5f" stroke-width="3" stroke-linecap="round"/>
+					</svg>
+					<span class="hg-spine-badge is-warn">تشک بیش از حد نرم</span>
+				</div>
+				<h3>افتادگی و قوس منفی مهره‌ها (شبیه ننو)</h3>
+				<p>لگن سنگین در اعماق تشک غرق می‌شود. ستون فقرات زاویه شکسته پیدا کرده و دیسک‌های مهره‌های کمری (L4-L5) تحت فشار شدید موضعی قرار می‌گیرند؛ عامل تشدید گودی کمر و سیاتیک.</p>
+			</div>
+		</div>
+
+		<!-- مقایسه رفتار فنری در برابر بدون فنر -->
+		<div class="hg-dual-behavior">
+			<div class="hg-behavior-box is-spring">
+				<div class="hg-behavior-head">
+					<span class="hg-behavior-icon">🌀</span>
+					<div>
+						<h3>تشک‌های فنری هیگر (۱۴ مدل)</h3>
+						<small>مرتب‌شده از زستر (نرم‌ترین) تا همر (سفت‌ترین)</small>
+					</div>
+				</div>
+				<p><b>رفتار تکیه‌گاه:</b> ارتجاعی فعال (Active Push-back). فنرها با فشردن وزن شما انرژی ذخیره کرده و به بالا پاسخ می‌دهند. غلت زدن و جابه‌جایی روی آن‌ها بسیار روان است، حس شناوری می‌دهد و با گردش هوای عالی، خنک‌ترین بستر خواب به شمار می‌رود.</p>
+				<span class="hg-behavior-fit">مناسب برای: افرادی که حس ارتجاعی و انعطاف فنر را می‌پسندند، در خواب زیاد جابه‌جا می‌شوند یا گرمایی هستند.</span>
+			</div>
+
+			<div class="hg-behavior-box is-foam">
+				<div class="hg-behavior-head">
+					<span class="hg-behavior-icon">🛡️</span>
+					<div>
+						<h3>تشک‌های بدون فنر هیگر (۸ مدل)</h3>
+						<small>مرتب‌شده از آوینا (نرم‌ترین) تا کوئین (سفت‌ترین)</small>
+					</div>
+				</div>
+				<p><b>رفتار تکیه‌گاه:</b> قالب‌گیرنده نقطه‌ای بدون لرزش (Zero Motion Contour). این مدل‌ها بر پایه فوم سنگین و ریباند هستند؛ هیچ‌گونه پس‌زدگی ناگهانی ندارند، ارتعاش حرکت نفر کناری را کاملاً صفر می‌کنند و فشار را بر اساس فرم بدن جذب می‌نمایند.</p>
+				<span class="hg-behavior-fit">مناسب برای: افرادی که خواب سبک دارند، مشکلات دیسک و مفاصل دارند یا خواهان تکیه‌گاه تخت ارتوپدی بدون ارتعاش هستند.</span>
+			</div>
+		</div>
+	</div>
+</section>
+
 <!-- ===== ۴ هسته تشک ===== -->
 <section class="hg-paper hg-sec" id="hg-cores">
 	<div class="hg-wrap">
@@ -1009,18 +1269,44 @@ function higerMountFinder(root, PRODUCTS, CFG) {
   }
   function bmiPercent() { return clamp(((bmi() - 14) / 24) * 100, 0, 100); }
   function band(n) { return n <= 30000000 ? 1 : n <= 60000000 ? 2 : n <= 150000000 ? 3 : 4; }
-  function desiredFirmness(a) {
-    var d = a.firmness;
-    if (a.weight > 100) d += 0.7; else if (a.weight < 55) d -= 0.7;
-    if (a.position === 'stomach') d += 0.6;
-    else if (a.position === 'side') d -= 0.6;
-    else if (a.position === 'back') d += 0.2;
-    if (a.pain && a.pain !== 'none') d += a.pain === 'joint' ? 0.1 : 0.5;
-    if (a.age === 'teen') d += 0.3; else if (a.age === 'senior') d -= 0.2;
-    return clamp(d);
+  /* محاسبه تراز بیومکانیکی ستون فقرات بر اساس وزن و پوزیشن خواب */
+  function autoSpineFirmness(a) {
+    var w = a.weight || 70;
+    var target = 3.0;
+    if (w < 52) target = 1.3;
+    else if (w < 62) target = 2.0;
+    else if (w < 74) target = 2.8;
+    else if (w < 86) target = 3.4;
+    else if (w < 98) target = 4.0;
+    else if (w < 112) target = 4.5;
+    else target = 5.0;
+
+    /* در خواب به پهلو شانه و لگن باید نفوذ کنند تا ستون فقرات خط افقی مستقیم بماند */
+    if (a.position === 'side') target -= 0.5;
+    /* در خواب به شکم لگن نباید به درون تشک افتادگی کند تا قوس کمر نشکند */
+    else if (a.position === 'stomach') target += 0.5;
+    else if (a.position === 'back') target += 0.1;
+
+    if (a.pain && a.pain !== 'none') target += (a.pain === 'joint' ? -0.2 : 0.3);
+    if (a.age === 'senior') target -= 0.2;
+    return clamp(target, 1, 5);
   }
+
+  function desiredFirmness(a) {
+    if (a.firmness == null || a.firmness === 'auto') {
+      return autoSpineFirmness(a);
+    }
+    var userPref = typeof a.firmness === 'number' ? a.firmness : parseFloat(a.firmness) || 3;
+    var autoF = autoSpineFirmness(a);
+    /* ترکیب ۶۰٪ تراز ارگونومیک وزن با ۴۰٪ سلیقه اعلامی کاربر */
+    return clamp(autoF * 0.6 + userPref * 0.4, 1, 5);
+  }
+
   function scoreOne(p, a) {
-    var firmScore = clamp(1 - Math.abs(p.firm - desiredFirmness(a)) / 2.3, 0, 1);
+    var targetFirm = desiredFirmness(a);
+    var firmDiff = Math.abs(p.firm - targetFirm);
+    var firmScore = clamp(1 - (firmDiff / 2.0), 0, 1);
+
     var need = clamp(3 + (a.weight > 95 ? 1 : a.weight < 55 ? -1 : 0) +
       (a.pain && a.pain !== 'none' ? 1 : 0) + (a.age === 'teen' ? 0.5 : 0));
     var supportScore = clamp(1 - Math.abs(p.support - need) / 2.6, 0, 1);
@@ -1029,22 +1315,22 @@ function higerMountFinder(root, PRODUCTS, CFG) {
     var orthoScore = 1;
     if (a.pain && a.pain !== 'none') {
       orthoScore = p.ortho / 5;
-      if ((a.pain === 'disc' || a.pain === 'back') && p.core === 'rebond') orthoScore = clamp(orthoScore + 0.12);
-      if (a.pain === 'disc' && p.core === 'bonnell') orthoScore -= 0.15;
+      if ((a.pain === 'disc' || a.pain === 'back') && (p.core === 'rebond' || p.core === 'foam')) orthoScore = clamp(orthoScore + 0.14);
+      if (a.pain === 'disc' && p.core === 'bonnell' && p.firm < 3.5) orthoScore -= 0.12;
     }
     var budget = a.budget == null ? 2 : a.budget;
     var diff = band(p.startPrice) - budget;
     var budgetScore = diff === 0 ? 1 : diff < 0 ? 0.92 + diff * 0.05 : diff === 1 ? 0.32 : 0.06;
-    var weightBonus = a.weight >= p.idealMin && a.weight <= p.idealMax ? 0.05 : -0.09;
-    var s = firmScore * 0.30 + supportScore * 0.22 + motionScore * 0.16 + orthoScore * 0.16 +
-      clamp(budgetScore, 0, 1) * 0.12 + weightBonus;
+    var weightBonus = (a.weight >= p.idealMin && a.weight <= p.idealMax) ? 0.09 : -0.12;
+    var s = firmScore * 0.35 + supportScore * 0.20 + motionScore * 0.15 + orthoScore * 0.15 +
+      clamp(budgetScore, 0, 1) * 0.10 + weightBonus;
     if (a.priority === 'ortho') s += p.ortho / 5 * 0.08;
     else if (a.priority === 'cool') s += p.cooling / 5 * 0.08;
     else if (a.priority === 'quiet') s += p.motion / 5 * 0.08;
     else if (a.priority === 'warranty') s += p.warranty / 10 * 0.08;
     else if (a.priority === 'price') s += band(p.startPrice) <= budget ? 0.08 : 0.02;
     else if (a.priority === 'soft') s += (6 - p.firm) / 5 * 0.08;
-    if (a.position && (p.positions || []).indexOf(a.position) !== -1) s += 0.03;
+    if (a.position && (p.positions || []).indexOf(a.position) !== -1) s += 0.04;
     return Math.round(62 + clamp(s / 1.08, 0, 1) * 37);
   }
   function analyze(a) {
@@ -1166,12 +1452,21 @@ function higerMountFinder(root, PRODUCTS, CFG) {
       title = 'تخت را با چه کسی شریک هستید؟'; sub = 'تعداد افراد و میزان تحرک آن‌ها را انتخاب کنید.';
       content = choiceGrid('sleepers', 'three', 'sleeper');
     } else if (step === 6) {
-      title = 'چه میزان سفتی را ترجیح می‌دهید؟'; sub = 'میزان نرمی یا سفتی دلخواه خود را انتخاب کنید.';
-      content = '<div class="hf-firmness" role="radiogroup" aria-label="میزان سفتی">' + [5,4,3,2,1].map(function (v) {
-        return '<button type="button" class="hf-firm-choice" role="radio" aria-checked="' + (answers.firmness === v) +
-          '" tabindex="' + (answers.firmness === v ? '0' : '-1') + '" data-hf-answer="firmness" data-value="' + v + '"><b>' + toFa(v) +
-          '</b><span>' + firmLabels[v] + '</span></button>';
-      }).join('') + '</div><p class="hf-firm-hint">از خیلی نرم تا خیلی سفت</p>';
+      title = 'میزان سفتی و تراز ستون فقرات'; sub = 'سفتی تشک سلیقه‌ای نیست؛ وزن بدن و وضعیت خواب شما تعیین می‌کند کدام سطح مانع از انحراف و شکستن راستای مهره‌ها می‌شود.';
+      var autoF = autoSpineFirmness(answers);
+      var autoRounded = Math.round(autoF);
+      var autoLabel = firmLabels[autoRounded] || 'متوسط';
+      var posName = answers.position === 'side' ? 'به پهلو' : answers.position === 'stomach' ? 'به شکم' : answers.position === 'back' ? 'به پشت' : 'ترکیبی';
+      content = '<div class="hf-spine-hint-box">' +
+        '<div class="hf-spine-hint-text">' + icon('Sparkles', 16) + '<span><b>پیشنهاد تراز ارگونومیک هیگر:</b> بر اساس وزن <b>' + toFa(answers.weight) + ' کیلوگرم</b> و خواب <b>' + posName + '</b>، سطح سفتی ایده‌آل شما <b>«' + autoLabel + '»</b> است تا شانه و لگن به اندازه فرو روند و ستون فقرات کاملاً افقی و بدون فشار بماند.</span></div>' +
+        '</div>' +
+        '<div class="hf-firmness" role="radiogroup" aria-label="میزان سفتی">' + [5,4,3,2,1].map(function (v) {
+          var isAuto = autoRounded === v;
+          return '<button type="button" class="hf-firm-choice' + (isAuto ? ' is-suggested' : '') + '" role="radio" aria-checked="' + (answers.firmness === v) +
+            '" tabindex="' + (answers.firmness === v ? '0' : '-1') + '" data-hf-answer="firmness" data-value="' + v + '">' +
+            (isAuto ? '<span class="hf-firm-badge">تراز ایده‌آل شما</span>' : '') +
+            '<b>' + toFa(v) + '</b><span>' + firmLabels[v] + '</span></button>';
+        }).join('') + '</div><p class="hf-firm-hint">از خیلی نرم (فرورفتگی بیشتر نقاط سنگین) تا خیلی سفت (تکیه‌گاه تخت ارتوپدی)</p>';
     } else if (step === 7) {
       title = 'بازه بودجه شما؟'; sub = 'بودجه دلخواه خود را انتخاب کنید. قیمت روز را در فروشگاه بررسی کنید.';
       content = choiceGrid('budget', 'two', 'budget');
@@ -1226,24 +1521,38 @@ function higerMountFinder(root, PRODUCTS, CFG) {
   }
   function resultCard(row, idx) {
     var p = row.product;
+    var rankText = p.group === 'spring' ?
+      ('رتبه ' + toFa(p.rank) + ' از ۱۴ در تشک‌های فنری') :
+      ('رتبه ' + toFa(p.rank) + ' از ۸ در تشک‌های بدون فنر');
+    var feelTag = p.feelName ? ('<span class="hf-feel-tag">' + esc(p.feelName) + '</span>') : '';
+    var spineBadge = '<div class="hf-spine-fit-badge">' + icon('ShieldCheck', 14) + '<span><b>تراز بیومکانیک ستون فقرات: </b>' + esc(p.spineFit || 'حفظ راستای افقی اسکلتی متناسب با وزن.') + '</span></div>';
+
     return '<article class="hf-result' + (idx === 0 ? ' best' : '') + '" data-hf-product="' + esc(p.id) + '">' +
-      (idx === 0 ? '<span class="hf-result-best">' + icon('Star', 10) + 'پیشنهاد اول</span>' : '') + '<div class="hf-result-row">' +
+      (idx === 0 ? '<span class="hf-result-best">' + icon('Star', 10) + 'پیشنهاد اول تراز ارگونومیک</span>' : '') + '<div class="hf-result-row">' +
       matchRing(idx) + '<div class="hf-result-content"><div class="hf-result-title"><h4>' + esc(p.fa) +
-      '</h4><span class="hf-result-en" dir="ltr">' + esc(p.en.toUpperCase()) + '</span><span class="hf-core-tag"><i style="background:' +
-      (coreHues[p.core] || '#d9a13b') + '"></i>هسته ' + esc(coreNames[p.core]) + '</span>' +
+      '</h4><span class="hf-result-en" dir="ltr">' + esc(p.en.toUpperCase()) + '</span>' +
+      '<span class="hf-rank-tag">' + rankText + '</span>' +
+      '<span class="hf-core-tag"><i style="background:' + (coreHues[p.core] || '#d9a13b') + '"></i>هسته ' + esc(coreNames[p.core]) + '</span>' +
+      feelTag +
       (p.badge ? '<span class="hf-product-badge">' + esc(p.badge) + '</span>' : '') + '</div>' +
       (p.blurb ? '<p class="hf-blurb">' + esc(p.blurb) + '</p>' : '') +
+      spineBadge +
       '</div><div class="hf-price-cta"><a class="hf-order" href="' + esc(productUrl(p)) +
       '" target="_blank" rel="noopener noreferrer">مشاهده در فروشگاه' + icon('ExternalLink', 11) + '</a></div></div></article>';
   }
   function comparison() {
     return '<div class="hf-table-wrap hf-enter" id="' + uid + '-compare"' + (showCompare ? '' : ' hidden') +
-      '><table class="hf-table"><thead><tr><th scope="col">مشخصه</th>' + results.map(function (r) {
+      '><table class="hf-table"><thead><tr><th scope="col">مشخصه بیومکانیک</th>' + results.map(function (r) {
         return '<th scope="col">' + esc(r.product.fa) + '</th>';
-      }).join('') + '</tr></thead><tbody><tr><td>نوع هسته ثبت‌شده</td>' + results.map(function (r) {
-        return '<td>' + esc(coreNames[r.product.core]) + '</td>';
+      }).join('') + '</tr></thead><tbody><tr><td>نوع هسته و حس خواب</td>' + results.map(function (r) {
+        return '<td><b>' + esc(coreNames[r.product.core]) + '</b><br><small>' + esc(r.product.feelName || '') + '</small></td>';
+      }).join('') + '</tr><tr><td>رتبه سفتی در گروه خود</td>' + results.map(function (r) {
+        var p = r.product;
+        return '<td>' + (p.group === 'spring' ? ('رتبه ' + toFa(p.rank) + ' از ۱۴ (فنری)') : ('رتبه ' + toFa(p.rank) + ' از ۸ (بدون فنر)')) + '</td>';
+      }).join('') + '</tr><tr><td>رفتار تراز ستون فقرات</td>' + results.map(function (r) {
+        return '<td><small>' + esc(r.product.spineFit || 'تراز ارگونومیک') + '</small></td>';
       }).join('') + '</tr><tr><td>قیمت و جزئیات</td>' + results.map(function (r) {
-        return '<td><a href="' + esc(productUrl(r.product)) + '" target="_blank" rel="noopener noreferrer">مشاهده در فروشگاه</a></td>';
+        return '<td><a href="' + esc(productUrl(r.product)) + '" target="_blank" rel="noopener noreferrer">مشاهده در فروشگاه ↗</a></td>';
       }).join('') + '</tr></tbody></table></div>';
   }
   function renderResults() {
