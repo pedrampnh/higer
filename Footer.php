@@ -1,6 +1,5 @@
-<?php
-/**
- * Higer Footer — فوتر اختصاصی تشک هیگر | نسخه لوکس بدون بیلد (v2.2)
+<?php/**
+ * Higer Footer — فوتر اختصاصی تشک هیگر | نسخه لوکس بدون بیلد (v2.3 — اصلاح‌شده)
  * =====================================================================
  * اسنیپت PHP مستقل برای افزونه WPCode، طراحی‌شده با زبان بصری معماری،
  * سرمه‌ای نیمه‌شب و طلایی شامپاینی، کاملاً هماهنگ با:
@@ -21,26 +20,41 @@
  *  [higer_footer]                 نمایش کامل فوتر با حالت تمام‌عرض
  *  [higer_footer fullwidth="no"]  بدون کشیدگی تمام‌عرض
  *  [higer_footer cta="no"]        بدون بنر مشاوره بالای فوتر
+ *
+ * ─── تغییرات نسخه ۲.۳ نسبت به ۲.۲ (همه داخل همین فایل اعمال شده‌اند) ───
+ *  ۱. رفع غلبهٔ سلکتور روی کادر آیکون‌های نوار اصل‌ها: آیکون‌ها حالا وسط‌چین و طلایی‌اند.
+ *  ۲. هاور آیکون‌های مسیریابی (گوگل‌مپ/نشان/بلد) طلایی می‌شود، نه کم‌رنگ‌تر.
+ *  ۳. حذف خط دوبل زیر آخرین ردیف نوار اصل‌ها در موبایل و تبلت.
+ *  ۴. چیدمان متعادل‌تر در تبلت: برند و شوروم تمام‌عرض، محصولات و خدمات کنار هم.
+ *  ۵. دکمه‌های بنر مشاوره در موبایل تمام‌عرض و هم‌اندازه.
+ *  ۶. حداقل اندازهٔ فونت متن‌های توضیحی در موبایل (۱۱ تا ۱۲ پیکسل).
+ *  ۷. حلقهٔ فوکوس کیبورد برای همهٔ لینک‌ها و دکمه‌های فوتر.
+ *  ۸. یکدست‌سازی شعاع گوشه‌ها (کادر آیکون‌ها ۸ و مهرهای اعتماد ۱۰ پیکسل).
+ *  ۹. احترام به prefers-reduced-motion (CSS + اسکرول بازگشت به بالا).
+ * ۱۰. ایمن‌سازی وابستگی به هدر: اگر higer_core_store() نباشد، مقادیر جایگزین استفاده می‌شود.
+ * ۱۱. لینک نشان از «نمایش نقطه» به «مسیریابی» (destination + vehicle=d) تغییر کرد.
+ * ۱۲. آیکون‌های مسیریابی (گوگل‌مپ/نشان/بلد) هم‌سبک شبکه‌های اجتماعی شدند: هر کدام
+ *     کپسول مستقل با آیکون و نام، با همان حاشیه، پس‌زمینه و هاور طلایی.
+ *
+ *  نکته: اگر پچ CSS جداگانهٔ نسخهٔ قبلی را در WPCode فعال کرده‌اید، آن را غیرفعال کنید؛
+ *  این نسخه همهٔ اصلاح‌ها را داخل خودش دارد و نیازی به پچ جدا نیست.
  */
-
 defined( 'ABSPATH' ) || exit;
-
 /* ---------------------------------------------------------------------------
    وابستگی: توابع higer_core_* (هسته‌ی مشترک) در Header.php تعریف شده‌اند.
    اسنیپت Header.php باید فعال باشد و Priority آن روی 1 باشد.
+   (در نسخه ۲.۳ اگر این توابع موجود نباشند، فوتر با مقادیر جایگزین ادامه می‌دهد
+   و کل سایت با خطای بحرانی متوقف نمی‌شود.)
    --------------------------------------------------------------------------- */
-
 /* ============================================================
    بخش ۱ — تنظیمات (فقط اینجا را ویرایش کنید)
    ============================================================ */
-
 if ( ! function_exists( 'higer_footer_config' ) ) :
 function higer_footer_config() {
 	$home = function_exists( 'home_url' ) ? home_url( '/' ) : 'https://higermattress.ir/';
 	$shop = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : rtrim( $home, '/' ) . '/shop/';
 	$acct = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : rtrim( $home, '/' ) . '/my-account/';
 	$cart = function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : rtrim( $home, '/' ) . '/my-cart/';
-
 	return array(
 		/* --- هویت برند --- */
 		'brand' => array(
@@ -51,11 +65,11 @@ function higer_footer_config() {
 			'use_wp_logo' => true,
 			'logo_url'    => 'https://higermattress.ir/wp-content/uploads/2026/08/logo-600x343.webp',
 		),
-
 		/* --- اطلاعات فروشگاه و دفتر مرکزی --- */
 		'store' => array(
 			'phone'    => '۰۹۱۱۱۱۸۶۴۸۵',
-			'tel'      => higer_core_store( 'tel' ),
+			/* نسخه ۲.۳: اگر هدر فعال نباشد، لینک تلفن همچنان کار می‌کند. */
+			'tel'      => function_exists( 'higer_core_store' ) ? higer_core_store( 'tel' ) : 'tel:09111186485',
 			'landline' => '۰۱۱-۳۲۲۵۴۹۹۲',
 			'land_tel' => 'tel:+981132254992',
 			'email'     => 'contact@higermattress.ir',
@@ -69,7 +83,6 @@ function higer_footer_config() {
 			'neshan_url'=> '', // اختیاری: لینک اشتراکی نشان؛ خالی = نقطه‌ی فروشگاه
 			'balad_url' => '', // اختیاری: لینک اشتراکی بلد؛ خالی = مقصد از مختصات فروشگاه
 		),
-
 		/* --- رفتار هوشمند فوتر --- */
 		'behavior' => array(
 			'auto_inject'              => false, // true = تزریق خودکار بدون المنتور (در هوک wp_footer)
@@ -79,7 +92,6 @@ function higer_footer_config() {
 			'show_pillars'             => true,  // نوار ۴ اصل اصالت و استاندارد هیگر
 			'show_back_to_top'         => true,  // دکمه بازگشت نرم به بالای صفحه
 		),
-
 		/* --- بنر دعوت به مشاوره بالای فوتر --- */
 		'cta' => array(
 			'kicker'   => 'راهنمای اختصاصی انتخاب تشک',
@@ -90,7 +102,6 @@ function higer_footer_config() {
 			'btn1_url' => rtrim( $home, '/' ) . '/#hg-finder',
 			'btn2'     => 'مشاوره تلفنی',
 		),
-
 		/* --- ۴ ستون ارزش و استاندارد بالای بدنه فوتر --- */
 		'pillars' => array(
 			array(
@@ -114,7 +125,6 @@ function higer_footer_config() {
 				'sub'   => 'پشتیبانی مستقیم دفتر مرکزی هیگر',
 			),
 		),
-
 		/* --- ستون ۲: مجموعه محصولات --- */
 		'col_products' => array(
 			'title' => 'مجموعه محصولات',
@@ -127,7 +137,6 @@ function higer_footer_config() {
 				array( 'label' => 'تاپر و محافظ تشک',         'url' => rtrim( $home, '/' ) . '/product-category/accessories/' ),
 			),
 		),
-
 		/* --- ستون ۳: راهنمای خرید و خدمات --- */
 		'col_quick' => array(
 			'title' => 'خدمات و دسترسی سریع',
@@ -140,21 +149,19 @@ function higer_footer_config() {
 				array( 'label' => 'سبد خرید و سفارش',    'url' => $cart ),
 			),
 		),
-
 		/* --- شبکه‌های اجتماعی (هر موردی که لینک داشته باشد خودکار نمایش می‌یابد) --- */
 		'socials' => array(
 			/* واتساپ: wa.me/شماره با کد کشور (بدون صفر و +) | تلگرام: t.me/+شماره یا t.me/نام‌کاربری */
-			array( 'key' => 'whatsapp',  'label' => 'واتساپ',     'handle' => '۰۹۱۱۱۱۸۶۴۸۵',   'url' => higer_core_store( 'whatsapp' ) . '?text=' . rawurlencode( 'سلام، از سایت تشک هیگر پیام می‌دهم.' ) ),
-			array( 'key' => 'telegram',  'label' => 'تلگرام',     'handle' => '۰۹۱۱۱۱۸۶۴۸۵',   'url' => higer_core_store( 'telegram' ) ),
+			/* نسخه ۲.۳: مقادیر جایگزین هنگام غیرفعال بودن هدر */
+			array( 'key' => 'whatsapp',  'label' => 'واتساپ',     'handle' => '۰۹۱۱۱۱۸۶۴۸۵',   'url' => ( function_exists( 'higer_core_store' ) ? higer_core_store( 'whatsapp' ) : 'https://wa.me/9891111186485' ) . '?text=' . rawurlencode( 'سلام، از سایت تشک هیگر پیام می‌دهم.' ) ),
+			array( 'key' => 'telegram',  'label' => 'تلگرام',     'handle' => '۰۹۱۱۱۱۸۶۴۸۵',   'url' => function_exists( 'higer_core_store' ) ? higer_core_store( 'telegram' ) : 'https://t.me/+9891111186485' ),
 			array( 'key' => 'instagram', 'label' => 'اینستاگرام', 'handle' => 'higer.mattress', 'url' => 'https://www.instagram.com/higer.mattress/' ),
 		),
-
 		/* --- مجوزهای رسمی (کد HTML اینماد یا ساماندهی را اینجا قرار دهید) --- */
 		'trust' => array(
 			'enamad_html'    => '', // کد HTML اینماد
 			'samandehi_html' => '', // کد HTML ساماندهی
 		),
-
 		/* --- کپی‌رایت و لینک‌های پایانی --- */
 		'copyright'    => 'تمامی حقوق مادی و معنوی این وب‌سایت متعلق به تشک هیگر است.',
 		'year_fa'      => '۱۴۰۵',
@@ -163,11 +170,9 @@ function higer_footer_config() {
 	);
 }
 endif;
-
 /* ============================================================
    بخش ۲ — آیکون‌ها و توابع کمکی
    ============================================================ */
-
 if ( ! function_exists( 'higer_footer_icon' ) ) {
 	function higer_footer_icon( $name, $size = 16 ) {
 		$icons = array(
@@ -191,7 +196,6 @@ if ( ! function_exists( 'higer_footer_icon' ) ) {
 		return '<svg width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $path . '</svg>';
 	}
 }
-
 /* نشان‌های تک‌رنگ و بدون پس‌زمینه؛ داخل همین اسنیپت، بدون درخواست شبکه.
  * Google Maps: Simple Icons (CC0), https://simpleicons.org/
  * Neshan: adapted from Arcticons by Donnnno (CC BY-SA 4.0), https://github.com/Arcticons-Team/Arcticons; https://creativecommons.org/licenses/by-sa/4.0/
@@ -224,7 +228,6 @@ if ( ! function_exists( 'higer_footer_map_icon' ) ) {
 		return '<svg class="hft-map-icon" width="20" height="20" viewBox="' . $icon['viewbox'] . '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">' . $icon['content'] . '</svg>';
 	}
 }
-
 if ( ! function_exists( 'higer_footer_logo_src' ) ) {
 	function higer_footer_logo_src( $cfg ) {
 		if ( ! empty( $cfg['brand']['use_wp_logo'] ) && function_exists( 'get_theme_mod' ) ) {
@@ -242,11 +245,9 @@ if ( ! function_exists( 'higer_footer_logo_src' ) ) {
 		return ! empty( $cfg['brand']['logo_url'] ) ? $cfg['brand']['logo_url'] : '';
 	}
 }
-
 /* ============================================================
    بخش ۳ — استایل و اسکریپت لوکس فوتر (فقط یک‌بار چاپ می‌شود)
    ============================================================ */
-
 if ( ! function_exists( 'higer_footer_assets' ) ) {
 	function higer_footer_assets() {
 		static $printed = false;
@@ -272,7 +273,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   padding: 0 !important;
   margin: 0 !important;
 }
-
 /* ================== فوتر معماری و لوکس تشک هیگر ================== */
 .higer-footer {
   --hft-navy-950: #060d1a;
@@ -284,7 +284,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   --hft-gold-300: #f3d98b;
   --hft-gold-200: #f8ead0;
   --hft-cream: #faf7ef;
-
   position: relative;
   overflow: hidden;
   display: block;
@@ -309,7 +308,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   padding: 0; margin: 0; box-shadow: none; text-transform: none;
 }
 .higer-footer svg { display: block; flex-shrink: 0; }
-
 /* خط افق طلایی ظریف در مرز بالایی فوتر */
 .higer-footer::before {
   content: "";
@@ -321,7 +319,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   background: linear-gradient(90deg, transparent 3%, rgba(243, 217, 139, 0.48) 50%, transparent 97%);
   z-index: 2;
 }
-
 /* بافت معماری ظریف هماهنگ با هیرو و سکشن‌های سرمه‌ای سایت */
 .higer-footer .hft-ambient-grid {
   position: absolute;
@@ -334,7 +331,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 85%);
   -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 85%);
 }
-
 .higer-footer .hft-wrap {
   position: relative;
   z-index: 1;
@@ -343,14 +339,12 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   padding-inline: 16px;
 }
 @media (min-width: 640px) { .higer-footer .hft-wrap { padding-inline: 24px; } }
-
 .higer-footer .hft-gold-text {
   background: linear-gradient(175deg, #f8ead0 8%, #e7b95c 35%, #d9a13b 55%, #b67b22 82%, #e7b95c 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-
 /* ================== ۱. بنر ادیتوریال مشاوره بالای فوتر ================== */
 .higer-footer .hft-concierge-sec {
   padding-top: 48px;
@@ -446,7 +440,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   border-color: rgba(243, 217, 139, 0.78);
   background: rgba(243, 217, 139, 0.09);
 }
-
 /* ================== ۲. نوار ۴ ستونه اصالت و استاندارد ================== */
 .higer-footer .hft-pillars-wrap {
   margin-top: 36px;
@@ -482,7 +475,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 .higer-footer .hft-pillar-ring {
   width: 42px;
   height: 42px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.26);
   background: radial-gradient(circle at 30% 25%, rgba(236, 196, 112, 0.2), rgba(7, 15, 29, 0.5));
   color: var(--hft-gold-300);
@@ -490,19 +483,21 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   place-items: center;
   flex-shrink: 0;
 }
+/* نسخه ۲.۳ — سلکتور محدود شد تا کادر آیکون (.hft-pillar-ring) را هدف نگیرد؛
+   در نسخه ۲.۲ قانون عمومی span روی display/color آن غلبه می‌کرد و آیکون
+   به لبهٔ بالای کادر می‌چسبید. */
+.higer-footer .hft-pillar div > span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: rgba(250, 247, 239, 0.62);
+}
 .higer-footer .hft-pillar b {
   display: block;
   font-size: 13px;
   font-weight: 900;
   color: var(--hft-cream);
 }
-.higer-footer .hft-pillar span {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: rgba(250, 247, 239, 0.62);
-}
-
 /* ================== ۳. بدنه اصلی نامتقارن ۴ ستونه ================== */
 .higer-footer .hft-main {
   padding-block: 52px 44px;
@@ -520,7 +515,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
     padding-block: 60px 52px;
   }
 }
-
 /* ستون ۱: هویت برند و کارت خطوط مستقیم */
 .higer-footer a.hft-brand {
   display: inline-flex;
@@ -542,7 +536,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 .higer-footer .hft-crest-mark {
   width: 40px;
   height: 40px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid rgba(243, 217, 139, 0.4);
   background: radial-gradient(circle at 30% 25%, rgba(236, 196, 112, 0.25), rgba(7, 15, 29, 0.7));
   display: grid;
@@ -572,7 +566,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   line-height: 2.05;
   color: rgba(250, 247, 239, 0.72);
 }
-
 /* کارت خطوط تماس مستقیم زیر معرفی برند */
 .higer-footer .hft-hotline {
   margin-top: 20px;
@@ -613,7 +606,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   height: 16px;
   background: rgba(243, 217, 139, 0.22);
 }
-
 .higer-footer .hft-social-cap {
   display: block;
   margin-top: 18px;
@@ -646,7 +638,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   background: rgba(217, 161, 59, 0.14);
   transform: translateY(-2px);
 }
-
 /* تیتر ستون‌ها با خط طلایی مینیمال */
 .higer-footer .hft-col-head {
   display: flex;
@@ -665,7 +656,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   border-radius: 99px;
   background: linear-gradient(90deg, var(--hft-gold-400), transparent);
 }
-
 /* لینک‌های ادیتوریال با خط تیره متحرک طلایی */
 .higer-footer .hft-links {
   display: flex;
@@ -698,7 +688,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   width: 12px;
   margin-left: 8px;
 }
-
 /* ستون ۴: شوروم و مجوزهای رسمی */
 .higer-footer .hft-showroom-card {
   padding: 16px;
@@ -721,15 +710,13 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   color: var(--hft-gold-400);
   margin-top: 3px;
 }
-/* آیکون کوچک، تک‌رنگ و شفاف؛ فقط سطح لمس لینک ۴۴ پیکسل می‌ماند. */
-.higer-footer .hft-map-links{display:flex;align-items:center;flex-wrap:wrap;gap:0;margin:0;padding:4px 0 10px;border-bottom:1px solid rgba(243,217,139,.14)}
-.higer-footer .hft-map-caption{font-size:14px;font-weight:800;margin-inline-end:8px;color:var(--hft-gold-200)}
-.higer-footer a.hft-map-link{display:inline-grid;place-items:center;box-sizing:border-box;width:44px;height:44px;flex:0 0 44px;padding:0;margin:0;border:0!important;border-radius:4px;background:transparent!important;box-shadow:none!important;color:#e6e6e6;line-height:1;transition:opacity .18s ease}
-.higer-footer a.hft-map-link svg.hft-map-icon{display:block;box-sizing:content-box;width:20px;height:20px;max-width:20px;max-height:20px;flex:none;margin:0;padding:0;color:inherit}
-.higer-footer a.hft-map-link:hover{background:transparent!important;color:#fff;opacity:.78}
-.higer-footer a.hft-map-link:focus-visible{background:transparent!important;outline:2px solid #eee;outline-offset:-3px}
-
-
+/* نسخه ۲.۳ — مسیریابی هم‌سبک با شبکه‌های اجتماعی: هر مسیریاب کپسول مستقل با نام */
+.higer-footer .hft-map-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+.higer-footer .hft-map-caption{display:block;width:100%;margin:0 0 2px;font-size:11px;font-weight:700;color:var(--hft-gold-300);opacity:.85}
+.higer-footer a.hft-map-link{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;width:auto;height:auto;flex:0 0 auto;padding:7px 14px;margin:0;border:1px solid rgba(243,217,139,.22)!important;border-radius:8px;background:rgba(255,255,255,.03)!important;box-shadow:none!important;font-size:11.5px;font-weight:700;color:var(--hft-gold-200)!important;transition:all .22s ease}
+.higer-footer a.hft-map-link svg.hft-map-icon{display:block;box-sizing:content-box;width:15px;height:15px;max-width:15px;max-height:15px;flex:none;margin:0;padding:0;color:inherit}
+.higer-footer a.hft-map-link:hover{border-color:var(--hft-gold-400)!important;background:rgba(217,161,59,.14)!important;color:var(--hft-gold-200)!important;opacity:1;transform:translateY(-2px)}
+.higer-footer a.hft-map-link:focus-visible{background:rgba(217,161,59,.14)!important;outline:2px solid var(--hft-gold-300);outline-offset:2px}
 /* قاب نمادهای اعتماد و مجوزها */
 .higer-footer .hft-seals {
   margin-top: 14px;
@@ -740,7 +727,7 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 .higer-footer .hft-seal-box {
   min-height: 78px;
   padding: 10px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid rgba(243, 217, 139, 0.2);
   background: rgba(255, 255, 255, 0.96);
   display: flex;
@@ -749,10 +736,9 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   overflow: hidden;
 }
 .higer-footer .hft-seal-box img { max-height: 62px; width: auto; display: block; }
-
 .higer-footer .hft-seal-luxury {
   padding: 12px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid rgba(243, 217, 139, 0.18);
   background: linear-gradient(160deg, rgba(18, 38, 67, 0.55), rgba(5, 11, 22, 0.65));
   display: flex;
@@ -772,7 +758,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   font-size: 9.5px;
   color: rgba(250, 247, 239, 0.58);
 }
-
 /* ================== ۴. نوار کلوفون پایینی ================== */
 .higer-footer .hft-bottom {
   position: relative;
@@ -813,7 +798,6 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   transition: color 0.2s;
 }
 .higer-footer a.hft-policy-link:hover { color: var(--hft-gold-300); }
-
 .higer-footer button.hft-top-btn {
   display: inline-flex;
   align-items: center;
@@ -832,13 +816,63 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
   background: rgba(217, 161, 59, 0.14);
   transform: translateY(-2px);
 }
+/* ================== اصلاحات بازبینی بصری (نسخه ۲.۳) ================== */
+/* ۳. حذف خط دوبل زیر آخرین ردیف اصل‌ها در موبایل و تبلت */
+@media (max-width: 639px) {
+  .higer-footer .hft-pillar:last-child { border-bottom: 0; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .higer-footer .hft-pillar:nth-last-child(-n+2) { border-bottom: 0; }
+}
+/* ۴. تبلت: برند و شوروم تمام‌عرض، محصولات و خدمات کنار هم */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .higer-footer .hft-main > div:first-child,
+  .higer-footer .hft-main > div:last-child { grid-column: 1 / -1; }
+  .higer-footer .hft-main > div:first-child .hft-desc { max-width: 72ch; }
+  .higer-footer .hft-main > div:last-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  .higer-footer .hft-main > div:last-child .hft-col-head { grid-column: 1 / -1; }
+  .higer-footer .hft-main > div:last-child .hft-seals { margin-top: 0; }
+}
+/* ۵. موبایل: دکمه‌های بنر مشاوره تمام‌عرض و هم‌اندازه */
+@media (max-width: 639px) {
+  .higer-footer .hft-concierge-btns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .higer-footer .hft-concierge-btns a { justify-content: center; }
+}
+/* ۶. موبایل: متن‌های زیر ۱۱ پیکسل خواناتر شوند */
+@media (max-width: 639px) {
+  .higer-footer .hft-pillar div > span { font-size: 12px; }
+  .higer-footer .hft-seal-luxury small { font-size: 11px; }
+  .higer-footer .hft-bottom-inner { font-size: 12px; }
+}
+/* ۷. فوکوس کیبورد برای همهٔ لینک‌ها و دکمه‌های فوتر */
+.higer-footer a:focus-visible,
+.higer-footer button:focus-visible {
+  outline: 2px solid var(--hft-gold-300);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+/* ۹. احترام به prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .higer-footer *,
+  .higer-footer *::before,
+  .higer-footer *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 </style>
-
 <script id="higer-footer-script">
 (function () {
   if (window.__higerFooterInit) return;
   window.__higerFooterInit = true;
-
   function boot() {
     var footers = document.querySelectorAll(".higer-footer");
     footers.forEach(function (root) {
@@ -856,16 +890,16 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
         window.addEventListener("load", fit);
         window.setTimeout(fit, 500);
       }
-
       var topBtn = root.querySelector("[data-hft-top]");
       if (topBtn) {
         topBtn.addEventListener("click", function () {
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          /* نسخه ۲.۳: احترام به تنظیم «کاهش حرکت» کاربر */
+          var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
         });
       }
     });
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
   } else {
@@ -877,11 +911,9 @@ if ( ! function_exists( 'higer_footer_assets' ) ) {
 		return (string) ob_get_clean();
 	}
 }
-
 /* ============================================================
    بخش ۴ — خروجی HTML فوتر و ثبت شورت‌کد [higer_footer]
    ============================================================ */
-
 if ( ! function_exists( 'higer_footer_render' ) ) {
 	function higer_footer_render( $atts = array() ) {
 		static $rendered = false;
@@ -889,15 +921,12 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 			return '';
 		}
 		$rendered = true;
-
 		$atts = function_exists( 'shortcode_atts' )
 			? shortcode_atts( array( 'fullwidth' => 'yes', 'cta' => 'auto' ), is_array( $atts ) ? $atts : array(), 'higer_footer' )
 			: array( 'fullwidth' => 'yes', 'cta' => 'auto' );
-
 		$cfg       = higer_footer_config();
 		$fullwidth = 'no' !== strtolower( (string) $atts['fullwidth'] );
 		$logo_src  = higer_footer_logo_src( $cfg );
-
 		/* تشخیص هوشمند برای جلوگیری از تکرار باکس مشاوره در فروشگاه و محصول تکی */
 		$show_cta = ! empty( $cfg['behavior']['show_cta_banner'] );
 		if ( 'no' === strtolower( (string) $atts['cta'] ) ) {
@@ -918,14 +947,12 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 				$show_cta = false;
 			}
 		}
-
 		$active_socials = array();
 		foreach ( (array) $cfg['socials'] as $soc ) {
 			if ( ! empty( $soc['url'] ) ) {
 				$active_socials[] = $soc;
 			}
 		}
-
 		$has_seals  = ! empty( $cfg['trust']['enamad_html'] ) || ! empty( $cfg['trust']['samandehi_html'] );
 		$store = $cfg['store'];
 		$lat = $store['lat'] ?? null;
@@ -935,19 +962,19 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 		// ترتیب مختصات در لینک مسیر بلد، طول و سپس عرض جغرافیایی است.
 		$map_providers = array(
 			'google' => array( 'label' => 'گوگل مپ', 'url' => ! empty( $store['map_url'] ) ? $store['map_url'] : ( '' !== $destination ? 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode( $destination ) : '' ) ),
-			'neshan' => array( 'label' => 'نشان', 'url' => ! empty( $store['neshan_url'] ) ? $store['neshan_url'] : ( $has_coords ? 'https://nshn.ir/?lat=' . rawurlencode( (string) $lat ) . '&lng=' . rawurlencode( (string) $lng ) : '' ) ),
+			/* نسخه ۲.۳: لینک مسیریابی نشان (مقصد + نوع وسیله) به‌جای نمایش صرف نقطه؛
+			   ترتیب مختصات نشان lat,lng است و مبدأ در وب نشان از موقعیت کاربر گرفته می‌شود. */
+			'neshan' => array( 'label' => 'نشان', 'url' => ! empty( $store['neshan_url'] ) ? $store['neshan_url'] : ( $has_coords ? 'https://nshn.ir?destination=' . rawurlencode( $lat . ',' . $lng ) . '&vehicle=d' : '' ) ),
 			'balad'  => array( 'label' => 'بلد', 'url' => ! empty( $store['balad_url'] ) ? $store['balad_url'] : ( $has_coords ? 'https://balad.ir/directions/driving?destination=' . rawurlencode( $lng . ',' . $lat ) : '' ) ),
 		);
 		$map_providers = array_filter( $map_providers, static function ( $provider ) {
 			return ! empty( $provider['url'] ) && '' !== esc_url( $provider['url'], array( 'https', 'http' ) );
 		} );
-
 		ob_start();
 		echo higer_footer_assets(); // phpcs:ignore
 		?>
 <footer class="higer-footer" role="contentinfo" data-hft-fw="<?php echo $fullwidth ? 'yes' : 'no'; ?>">
 	<div class="hft-ambient-grid" aria-hidden="true"></div>
-
 	<?php if ( $show_cta ) : ?>
 	<div class="hft-wrap hft-concierge-sec">
 		<div class="hft-concierge">
@@ -975,7 +1002,6 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 		</div>
 	</div>
 	<?php endif; ?>
-
 	<?php if ( ! empty( $cfg['behavior']['show_pillars'] ) && ! empty( $cfg['pillars'] ) ) : ?>
 	<div class="hft-pillars-wrap"<?php echo ! $show_cta ? ' style="margin-top:0;border-top:0"' : ''; ?>>
 		<div class="hft-wrap">
@@ -993,7 +1019,6 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 		</div>
 	</div>
 	<?php endif; ?>
-
 	<div class="hft-wrap hft-main">
 		<!-- ستون ۱: هویت برند و خط مستقیم فروش -->
 		<div>
@@ -1017,9 +1042,7 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 					</span>
 				<?php endif; ?>
 			</a>
-
 			<p class="hft-desc"><?php echo esc_html( $cfg['brand']['description'] ); ?></p>
-
 			<div class="hft-hotline">
 				<span class="hft-hotline-label">
 					<?php echo higer_footer_icon( 'phone', 13 ); // phpcs:ignore ?>
@@ -1033,7 +1056,6 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 					<?php endif; ?>
 				</div>
 			</div>
-
 			<?php if ( ! empty( $active_socials ) ) : ?>
 				<span class="hft-social-cap">هیگر در پیام‌رسان‌ها و شبکه‌های اجتماعی</span>
 				<div class="hft-socials">
@@ -1046,7 +1068,6 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 				</div>
 			<?php endif; ?>
 		</div>
-
 		<!-- ستون ۲: مجموعه محصولات -->
 		<div>
 			<h3 class="hft-col-head"><?php echo esc_html( $cfg['col_products']['title'] ); ?></h3>
@@ -1056,7 +1077,6 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 				<?php endforeach; ?>
 			</ul>
 		</div>
-
 		<!-- ستون ۳: راهنمای خرید و خدمات -->
 		<div>
 			<h3 class="hft-col-head"><?php echo esc_html( $cfg['col_quick']['title'] ); ?></h3>
@@ -1066,7 +1086,6 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 				<?php endforeach; ?>
 			</ul>
 		</div>
-
 		<!-- ستون ۴: دفتر مرکزی و اصالت -->
 		<div>
 			<h3 class="hft-col-head">شوروم و دفتر مرکزی</h3>
@@ -1081,6 +1100,7 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 					<?php foreach ( $map_providers as $provider_key => $provider ) : ?>
 					<a class="hft-map-link" href="<?php echo esc_url( $provider['url'] ); ?>" rel="noopener noreferrer" target="_blank" aria-label="<?php echo esc_attr( 'مسیریابی با ' . $provider['label'] . ' (در تب جدید)' ); ?>" title="<?php echo esc_attr( $provider['label'] ); ?>">
 						<?php echo higer_footer_map_icon( $provider_key ); // Only bundled static images. ?>
+						<span class="hft-map-label"><?php echo esc_html( $provider['label'] ); ?></span>
 					</a>
 					<?php endforeach; ?>
 				</nav>
@@ -1095,9 +1115,7 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 					<a href="mailto:<?php echo esc_attr( $cfg['store']['email'] ); ?>" style="direction:ltr;unicode-bidi:embed"><?php echo esc_html( $cfg['store']['email'] ); ?></a>
 				</div>
 				<?php endif; ?>
-
 			</div>
-
 			<div class="hft-seals">
 				<?php if ( $has_seals ) : ?>
 					<?php if ( ! empty( $cfg['trust']['enamad_html'] ) ) : ?>
@@ -1121,7 +1139,6 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 			</div>
 		</div>
 	</div>
-
 	<div class="hft-bottom">
 		<div class="hft-wrap hft-bottom-inner">
 			<p>© <?php echo esc_html( $cfg['year_fa'] ); ?> <?php echo esc_html( $cfg['brand']['name'] ); ?> — <?php echo esc_html( $cfg['copyright'] ); ?></p>
@@ -1143,11 +1160,9 @@ if ( ! function_exists( 'higer_footer_render' ) ) {
 		return (string) ob_get_clean();
 	}
 }
-
 if ( function_exists( 'add_shortcode' ) && ! shortcode_exists( 'higer_footer' ) ) {
 	add_shortcode( 'higer_footer', 'higer_footer_render' );
 }
-
 if ( function_exists( 'add_action' ) ) {
 	add_action( 'wp_footer', function () {
 		$cfg = higer_footer_config();
