@@ -1,5 +1,5 @@
 /**
- * Higer Header | هدر اختصاصی تشک هیگر، نسخهٔ بدون بیلد (v2.4)
+ * Higer Header | هدر اختصاصی تشک هیگر، نسخهٔ بدون بیلد (v2.6)
  * =====================================================================
  * اسنیپت PHP مستقل برای افزونه WPCode، طراحی‌شده با ظرافت معماری و هماهنگ با
  * صفحه اصلی (Home Page.php)، فروشگاه (Shop Page.php) و محصول تکی (Single Product Page.php).
@@ -12,6 +12,14 @@
  *  • ادغام رفتار اسنیپت قدیمی (.higer-header + .higer-glass): شفاف روی هیرو در صفحه اصلی
  *    دسکتاپ/تبلت، سرمه‌ای تیره #0d132e در سایر صفحات و موبایل، شیشه‌ای در اسکرول >30px
  *    (پس از فعال‌سازی این اسنیپت، اسنیپت قبلی هدر را حذف یا غیرفعال کنید.)
+ *
+ * ─── تغییرات نسخه ۲.۶ ───
+ *  • حذف قاب دائمی «محصولات» از نوار دسکتاپ؛ قاب فقط در منوی کشویی موبایل
+ *    (off-canvas) نمایش داده می‌شود. لینک فروشگاه و دکمهٔ زیرمنو همچنان جدا هستند.
+ *
+ * ─── تغییرات نسخه ۲.۵ ───
+ *  • بازگشت قانون سراسری overflow-x: clip روی html و body. نسخهٔ ۲.۳ آن را حذف کرده بود و
+ *    فیلدهای مخفی left:-9999px در صفحه‌های دیگر (مثل فرم تماس) صفحه را به پهلو اسکرول می‌دادند.
  *
  * ─── تغییرات نسخه ۲.۴ ───
  *  • قاب محصولات و تفکیک لینک فروشگاه از دکمهٔ مگامنو در دسکتاپ.
@@ -27,7 +35,7 @@
  *  ۲. حالت شفاف فقط روی صفحهٔ اصلی واقعی است، نه برگهٔ نوشته‌ها.
  *  ۳. پرش اولیهٔ رنگ و فاصلهٔ بالای صفحه حذف شد (بدون انتظار برای جاوااسکریپت).
  *  ۴. شیشهٔ حالت اسکرول از شفافیت ۵۵٪ به ۸۸٪ رسید تا متن روی صفحهٔ روشن خوانا بماند.
- *  ۵. قانون سراسری overflow-x:clip حذف شد؛ فوتر تمام‌عرض و اجزای چسبان سایت را می‌برید.
+ *  ۵. (در نسخهٔ ۲.۵ برگشت) قانون سراسری overflow-x:clip.
  *  ۶. آیکون واتساپ قابل‌تشخیص شد.
  *  ۷. زیرمنوی موبایل بسته شروع می‌شود تا «تماس با ما» پشت دکمه‌ها پنهان نماند.
  *  ۸. پل نامرئی زیر مگامنو، تا با عبور موس بسته نشود.
@@ -732,6 +740,8 @@ if ( ! function_exists( 'higer_header_assets' ) ) {
   min-height: 0 !important;
   background: transparent !important;
 }
+/* جلوگیری از اسکرول افقی کل سایت؛ clip برخلاف hidden ظرف اسکرول نمی‌سازد و position: sticky را نمی‌شکند. */
+html, body { overflow-x: clip !important; }
 html.hh-scroll-lock,
 body.hh-scroll-lock {
   overflow: hidden !important;
@@ -918,24 +928,16 @@ html:has(body.admin-bar .hh-header-space) { scroll-padding-top: 136px; }
 .higer-header .hh-gem-ico { color: var(--hh-gold-400); filter: drop-shadow(0 0 6px rgba(231, 185, 92, 0.45)); }
 .higer-header .hh-product-tab {
   position: relative; display: inline-flex; align-items: stretch;
-  border: 1px solid rgba(243, 217, 139, 0.55); border-radius: 8px;
-  background: rgba(217, 161, 59, 0.075);
-  transition: border-color .22s ease, background-color .22s ease;
 }
-.higer-header .hh-product-tab :focus-visible { outline-offset: -3px; border-radius: 6px; }
-.higer-header .hh-product-tab:is(:hover, :focus-within),
-.higer-header .hh-product-tab.is-current,
-.higer-header .hh-mega-anchor.is-open .hh-product-tab {
-  border-color: rgba(243, 217, 139, 0.86); background: rgba(217, 161, 59, 0.17);
-}
-.higer-header .hh-product-tab > a.hh-nav-link { padding-inline: 13px; color: var(--hh-gold-200); }
-.higer-header .hh-product-tab > a.hh-nav-link::after { content: none; }
+/* دسکتاپ مثل سایر لینک‌های منو بدون کادر است؛ کادر طلایی فقط در .hh-drawer می‌ماند. */
+.higer-header .hh-mega-anchor.is-open .hh-product-tab > a.hh-nav-link { color: var(--hh-gold-200); }
+.higer-header .hh-mega-anchor.is-open .hh-product-tab > a.hh-nav-link::after { transform: scaleX(1); }
 .higer-header button.hh-mega-trigger {
   display: none; place-items: center; width: 44px; min-height: 44px;
-  border-inline-start: 1px solid rgba(243, 217, 139, 0.29); color: var(--hh-gold-300);
+  color: var(--hh-gold-300);
 }
 .higer-header.hh-ready .hh-mega-trigger { display: inline-grid; }
-.higer-header button.hh-mega-trigger:hover { background: rgba(243, 217, 139, 0.10); color: var(--hh-gold-300); }
+.higer-header button.hh-mega-trigger:hover { background: transparent; color: var(--hh-gold-200); }
 .higer-header .hh-caret, .hh-drawer .hh-caret { transition: transform 0.25s ease, color 0.25s ease; }
 .higer-header .hh-mega-trigger[aria-expanded="true"] .hh-caret { transform: rotate(180deg); }
 .higer-header .hh-mega-anchor.is-open .hh-product-tab::after {
