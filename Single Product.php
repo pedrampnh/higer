@@ -1,7 +1,31 @@
-<?php
 /**
- * Higer Product — صفحه محصول هیگر | نسخه بدون بیلد (v1.0)
+ * Higer Product | صفحه محصول هیگر | نسخه بدون بیلد (v1.3)
  * ============================================================
+ * نسخه ۱.۳: کارت نوع هسته در بخش ساختار و مواد قرار گرفت. معرفی محصول
+ * تمام عرض محتوا را می‌گیرد و قابلیت جمع‌شدن و دکمهٔ چسبنده را حفظ می‌کند.
+ *
+ * ─── تغییرات نسخه ۱.۲ ───
+ *  • بخش «معرفی محصول» برای توضیحات بلند به‌صورت پیش‌فرض جمع‌شده (با محوشدن نرم پایین متن)
+ *    نمایش داده می‌شود تا صفحه بیش از حد طولانی نشود؛ توضیحات کوتاه (یک تا چند خط) بدون دکمهٔ اضافی می‌مانند.
+ *  • پس از باز شدن معرفی محصول، دکمهٔ «جمع کردن معرفی محصول» به‌شکل چسبنده در پایین صفحه
+ *    همراه اسکرول کاربر می‌ماند (در موبایل دقیقاً بالای نوار خرید چسبنده قرار می‌گیرد تا هم‌پوشانی نداشته باشد)
+ *    و پس از پایان بخش معرفی، روی کارت متوقف می‌شود.
+ *  • هنگام کلیک روی دکمهٔ جمع کردن در میانهٔ متن بلند، صفحه به‌نرمی به ابتدای بخش معرفی برمی‌گردد.
+ *  • کارت «نوع هسته» دیگر هم‌ارتفاع متن بلند کش نمی‌آید و در دسکتاپ کنار متن چسبنده می‌ماند.
+ *
+ * ─── تغییرات نسخه ۱.۱ ───
+ *  ۱. همگام‌سازی فریم‌به‌فریم منوی چسبندهٔ بخش‌ها با انیمیشن جمع‌شدن هدر (ResizeObserver + transitionend).
+ *  ۲. پرش دقیق تب‌ها: جمع‌شدن scroll-padding هدر با scroll-margin این صفحه حذف شد و مقصد پرش بر اساس
+ *     ارتفاع «جمع‌شدهٔ» هدر محاسبه می‌شود؛ قبلاً تیتر بخش تا حدود ۱۲۰ پیکسل پایین‌تر از نوار تب‌ها می‌نشست.
+ *  ۳. مقاوم‌سازی همهٔ دکمه‌ها در برابر پس‌زمینهٔ صورتی #c36 قالب Hello Elementor در hover و focus
+ *     (هم‌سان با هدر و صفحهٔ تماس؛ هر دکمهٔ بدون پس‌زمینهٔ اختصاصی دیگر صورتی نمی‌شود).
+ *  ۴. نمایش درست نام‌های لاتین دارای علامت (مثل Queen+ که +Queen دیده می‌شد) در مسیر صفحه، عنوان، مشخصات،
+ *     جدول مقایسه، محصولات مرتبط، نوار مشاوره و نوار خرید موبایل.
+ *  ۵. پاسخ کامل سؤال گارانتی («از تاریخ ثبت فاکتور») و پنهان‌شدن سؤالات مخصوص تشک در محصولات جانبی (تاپر و محافظ).
+ *  ۶. ستون «نوع هسته» در جدول مقایسهٔ محصولات جانبی به «دسته‌بندی» تغییر کرد.
+ *  ۷. تب فعال در نوار افقی موبایل خودکار در دید قرار می‌گیرد؛ نشانگر محوشدن لبه برای اسکرول افقی و فونت خواناتر تب‌ها.
+ *  ۸. اصلاح متن نوار مشاوره: رقم فارسی در نشانی (۲۷) و ساعات هماهنگ با صفحهٔ تماس با ما.
+ *
  * اسنیپت PHP برای WPCode که صفحه محصول ووکامرس را با همان طراحی صفحه
  * اصلی هیگر نمایش می‌دهد. قیمت هر سایز، موجودی، سفتی، گارانتی، چیدمان
  * لایه‌ها، دسته‌بندی، توضیحات و تصاویر مستقیم از خود ووکامرس خوانده
@@ -44,8 +68,8 @@ function higer_product_config() {
 		'store' => array(
 			'phone'   => '۰۹۱۱۱۱۸۶۴۸۵',
 			'tel'     => 'tel:+989111186485',
-			'address' => 'بابل، خیابان ولیعصر، خیابان نواب صفوی، نبش اشرفی 27، فروشگاه و دفتر مرکزی هیگر',
-			'hours'   => 'همه روزه بجز روزهای تعطیل،ساعت ۹ تا ۲۱',
+			'address' => 'بابل، خیابان ولیعصر، خیابان نواب صفوی، نبش اشرفی ۲۷، فروشگاه و دفتر مرکزی هیگر',
+			'hours'   => 'شوروم: شنبه تا پنج‌شنبه، ساعت ۹ تا ۲۱ • مشاوره تلفنی ۲۴ ساعته',
 		),
 
 		/* --- رفتار اسنیپت --- */
@@ -55,8 +79,9 @@ function higer_product_config() {
 		'show_related'    => true,  // نمایش محصولات مرتبط
 		'compare_limit'   => 40,    // حداکثر تعداد مدل‌هایی که برای مقایسه بارگذاری می‌شوند
 		'compare_cache'   => 6,     // نگهداری داده مقایسه (ساعت)؛ با ویرایش محصولات خودکار تازه می‌شود. ۰ = بدون کش
-		'sticky_offset'   => 0,     // فاصله از بالا برای هدر چسبنده سایت (پیکسل)؛ ۰ = تشخیص خودکار ارتفاع هدر
-		'finder_path'     => '/#hg-finder', // لینک تشک‌سنج صفحه اصلی (خالی = پنهان)
+		'sticky_offset'         => 0,     // فاصله از بالا برای هدر چسبنده سایت (پیکسل)؛ ۰ = تشخیص خودکار ارتفاع هدر
+		'prose_collapse_height' => 200,   // حداکثر ارتفاع «معرفی محصول» در حالت جمع‌شده (پیکسل)؛ ۰ = همیشه باز
+		'finder_path'           => '/#hg-finder', // لینک تشک‌سنج صفحه اصلی (خالی = پنهان)
 
 		/* --- نامک ویژگی‌های ووکامرس (محصولات > ویژگی‌ها) --- */
 		'attributes' => array(
@@ -119,11 +144,12 @@ function higer_product_config() {
 		),
 
 		/* --- سؤالات متداول صفحه محصول --- */
+		/* scope = mattress یعنی این سؤال فقط برای تشک‌ها نمایش داده می‌شود (در تاپر و محافظ پنهان است) */
 		'faqs' => array(
-			array( 'q' => 'گارانتی از چه زمانی شروع می‌شود؟', 'a' => 'در فاکتور قید می‌شود.' ),
+			array( 'q' => 'گارانتی از چه زمانی شروع می‌شود؟', 'a' => 'گارانتی از تاریخ ثبت فاکتور آغاز می‌شود و مدت آن برای هر مدل در فاکتور قید می‌شود.', 'scope' => 'mattress' ),
 			array( 'q' => 'پرداخت چطور انجام می‌شود؟', 'a' => 'آنلاین با درگاه امن یا کارت‌به‌کارت.' ),
 			array( 'q' => 'چطور از زمان و هزینه ارسال مطلع شوم؟', 'a' => 'برای اطلاع از شرایط ارسال به شهر خود با فروشگاه تماس بگیرید.' ),
-			array( 'q' => 'برای ابعاد خاص هم تشک ساخته می‌شود؟', 'a' => 'امکان دوخت سفارشی برای ابعاد خاص وجود دارد. برای سفارش با فروشگاه تماس بگیرید.' ),
+			array( 'q' => 'برای ابعاد خاص هم تشک ساخته می‌شود؟', 'a' => 'امکان دوخت سفارشی برای ابعاد خاص وجود دارد. برای سفارش با فروشگاه تماس بگیرید.', 'scope' => 'mattress' ),
 		),
 	);
 }
@@ -692,6 +718,7 @@ if ( ! function_exists( 'higer_product_icon' ) ) {
 			'minus'         => '<path d="M5 12h14"/>',
 			'chevron-left'  => '<path d="m15 18-6-6 6-6"/>',
 			'chevron-right' => '<path d="m9 18 6-6-6-6"/>',
+			'chevron-down'  => '<path d="m6 9 6 6 6-6"/>',
 			'star'          => '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
 			'sparkles'      => '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
 			'map'           => '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
@@ -860,6 +887,8 @@ if ( ! function_exists( 'higer_product_assets' ) ) {
 .higer-product :is(ul,ol){list-style:none}
 .higer-product a{color:inherit;text-decoration:none;background:none}
 .higer-product button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;cursor:pointer;text-transform:none;letter-spacing:normal;box-shadow:none;line-height:inherit;min-height:0;width:auto;white-space:normal;text-align:inherit;user-select:auto}
+/* نسخه ۱.۱: خنثی‌سازی پس‌زمینهٔ صورتی #c36 قالب Hello Elementor روی [type=button]:hover/:focus (ویژگی ۰،۲،۰)؛ عمداً هم‌وزن و پیش از استایل اجزا تا رنگ اختصاصی هر دکمه حفظ شود. */
+.higer-product :where(button,[type="button"],[type="submit"],[type="reset"]):is(:hover,:focus,:active){background-color:transparent;color:inherit;text-decoration:none}
 .higer-product img{display:block;max-width:100%;height:auto;border:0}
 .higer-product svg{flex:none}
 .higer-product .hp-i{display:inline-block;vertical-align:middle}
@@ -1063,22 +1092,14 @@ if ( ! function_exists( 'higer_product_assets' ) ) {
 .higer-product .hp-layer-card b{display:block;margin-top:2px;font-size:16px;font-weight:900}
 .higer-product .hp-layer-card p{margin-top:4px;font-size:12px;line-height:1.9;color:var(--hp-navy-700)}
 
-/* ---------- معرفی و نوع هسته ---------- */
-.higer-product .hp-about-grid{display:grid;gap:20px;align-items:stretch}
-@media(min-width:1024px){.higer-product .hp-about-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.higer-product .hp-about-grid.is-single{grid-template-columns:minmax(0,1fr)}}
-.higer-product .hp-about-card{padding:24px}
+/* ---------- معرفی محصول ---------- */
+.higer-product .hp-about-card{width:100%;min-width:0;padding:24px;overflow-wrap:break-word}
 @media(min-width:640px){.higer-product .hp-about-card{padding:32px}}
 .higer-product .hp-prose{margin-top:14px;font-size:14px;line-height:2.1;color:var(--hp-navy-700)}
 .higer-product .hp-prose :is(p,ul,ol){margin:0 0 12px}
 .higer-product .hp-prose :is(ul,ol){padding-inline-start:20px;list-style:disc}
 .higer-product .hp-prose img{margin-block:12px;border-radius:9px}
 .higer-product .hp-prose a{color:var(--hp-gold-600);text-decoration:underline}
-.higer-product .hp-core-card{display:flex;flex-direction:column;gap:6px}
-.higer-product .hp-core-card .hp-core-svg{width:100%;max-width:340px;height:auto;margin:0 auto 10px}
-.higer-product .hp-core-card small{font-size:13px;font-weight:800;color:var(--hp-gold-400)}
-.higer-product .hp-core-card h3{font-size:22px;color:#fff}
-.higer-product .hp-core-card p{font-size:13px;line-height:2;color:rgba(250,247,239,.75)}
-.higer-product .hp-core-card a.hp-btn-outline{align-self:flex-start;margin-top:10px}
 
 /* ---------- سؤالات و نظرات ---------- */
 .higer-product details.hp-acc{margin-top:10px;overflow:hidden;border:1px solid var(--hp-line);border-radius:9px;background:#fffdf6}
@@ -1132,9 +1153,9 @@ if ( ! function_exists( 'higer_product_assets' ) ) {
 .higer-product .hp-build .hp-head{margin-bottom:18px}
 .higer-product .hp-h3{margin-top:10px;font-size:20px;line-height:1.6;color:var(--hp-navy-900)}
 @media(min-width:640px){.higer-product .hp-h3{font-size:24px}}
-.higer-product .hp-detail-grid{display:grid;gap:16px}
-@media(min-width:768px){.higer-product .hp-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:1100px){.higer-product .hp-detail-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.higer-product .hp-detail-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.higer-product .hp-core-card .hp-core-svg{display:block;width:100%;max-width:340px;height:auto;margin-inline:auto}
+.higer-product .hp-core-card a.hp-btn-outline{align-self:flex-start;margin-top:auto}
 .higer-product .hp-detail-card{display:flex;flex-direction:column;gap:6px;padding:18px}
 .higer-product .hp-detail-art{margin-bottom:8px;border:1px solid rgba(243,217,139,.14);border-radius:9px;background:rgba(7,15,29,.35);padding:10px}
 .higer-product .hp-detail-svg{display:block;width:100%;height:auto}
@@ -1212,6 +1233,37 @@ if ( ! function_exists( 'higer_product_assets' ) ) {
 .higer-product button.hp-rel-cmp[aria-pressed="true"]{border-color:var(--hp-gold-500);background:#fdf3d8;color:var(--hp-navy-900)}
 
 @media(prefers-reduced-motion:reduce){.higer-product *,.higer-product *::before,.higer-product *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ================== اصلاحات نسخه ۱.۱ ================== */
+/* scroll-padding هدر با فاصلهٔ اختصاصی این صفحه جمع نمی‌شود؛ مقصد پرش بر اساس ارتفاع جمع‌شدهٔ هدر محاسبه می‌شود */
+html:has(body.single-product .higer-product){scroll-padding-top:0!important}
+.higer-product [id],.higer-product [data-hp-section],.higer-product .hp-build{scroll-margin-top:var(--hp-scroll-offset,calc(var(--hp-sticky-top,var(--wp-admin--admin-bar--height,0px)) + var(--hp-tabs-h,58px) + 12px))}
+.higer-product [data-hp-buy]{scroll-margin-top:calc(var(--hp-land-top,var(--hp-sticky-top,0px)) + 14px)}
+/* منوی بخش‌ها: هم‌پای انیمیشن هدر، فونت خواناتر و نشانگر اسکرول افقی در موبایل */
+.higer-product .hp-tabs{transition:none}
+.higer-product a.hp-tab{font-size:13px}
+@media(max-width:1023px){.higer-product .hp-tabs-inner{padding-inline-end:36px;-webkit-mask-image:linear-gradient(to left,#000 0,#000 calc(100% - 34px),transparent 100%);mask-image:linear-gradient(to left,#000 0,#000 calc(100% - 34px),transparent 100%)}}
+/* نام لاتین مدل‌ها (مثل Queen+) در متن راست‌به‌چپ جابه‌جا نمی‌شود */
+.higer-product bdi{unicode-bidi:isolate}
+.higer-product .hp-sticky-info small{unicode-bidi:plaintext;text-align:right}
+
+/* ================== اصلاحات نسخه ۱.۲ (معرفی محصول جمع‌شونده + دکمهٔ چسبنده پایین صفحه) ================== */
+.higer-product .hp-prose-wrap{position:relative}
+.higer-product .hp-about-card.is-collapsible:not(.is-expanded) .hp-prose-wrap{max-height:var(--hp-prose-max,200px);overflow:hidden}
+.higer-product .hp-about-card.is-collapsible:not(.is-expanded) .hp-prose-wrap::after{content:"";position:absolute;inset-inline:0;bottom:0;height:84px;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.88) 64%,#fff 100%);pointer-events:none}
+.higer-product .hp-prose-bar{display:flex;justify-content:center;margin-top:16px}
+.higer-product .hp-about-card.is-collapsible.is-expanded .hp-prose-bar{position:sticky;bottom:calc(var(--hp-buybar-h,0px) + 16px);z-index:35;margin-top:18px;padding-top:6px;pointer-events:none}
+.higer-product button.hp-prose-toggle{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 22px;border-radius:9999px;border:1.5px solid rgba(217,161,59,.55);background:#fffdf6;color:var(--hp-navy-900);font-size:13.5px;font-weight:900;line-height:1.4;box-shadow:0 8px 20px rgba(16,36,62,.08);transition:transform .2s,background-color .2s,border-color .2s,color .2s,box-shadow .2s}
+.higer-product button.hp-prose-toggle:is(:hover,:focus){border-color:var(--hp-gold-500);background:#fdf3d8;color:var(--hp-navy-900)}
+.higer-product button.hp-prose-toggle:hover{transform:translateY(-1px)}
+.higer-product button.hp-prose-toggle .hp-i{color:var(--hp-gold-600);transition:transform .25s ease,color .2s ease}
+.higer-product .hp-about-card.is-expanded button.hp-prose-toggle{border-color:rgba(243,217,139,.48);background:rgba(16,36,62,.95);color:var(--hp-gold-300);box-shadow:0 14px 34px rgba(7,15,29,.36),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.higer-product .hp-about-card.is-expanded button.hp-prose-toggle:is(:hover,:focus){border-color:rgba(243,217,139,.85);background:var(--hp-navy-800);color:var(--hp-gold-200)}
+.higer-product .hp-about-card.is-expanded button.hp-prose-toggle .hp-i{color:var(--hp-gold-300);transform:rotate(180deg)}
+@media print{
+  .higer-product .hp-about-card.is-collapsible .hp-prose-wrap{max-height:none!important;overflow:visible!important}
+  .higer-product .hp-prose-wrap::after,.higer-product .hp-prose-bar{display:none!important}
+}
 </style>
 <script id="higer-product-js">
 /* ============ هیگر — اسکریپت صفحه محصول (خوانا و قابل ویرایش) ============ */
@@ -1519,9 +1571,26 @@ if ( ! function_exists( 'higer_product_assets' ) ) {
         lastStickyTop = px;
         root.style.setProperty('--hp-sticky-top', px + 'px');
       }
+      var tabsH = 0;
       if (tabsBar) {
         var th = Math.round(tabsBar.getBoundingClientRect().height);
-        if (th > 0) root.style.setProperty('--hp-tabs-h', th + 'px');
+        if (th > 0) { root.style.setProperty('--hp-tabs-h', th + 'px'); tabsH = th; }
+      }
+      /* نسخه ۱.۱: مقصد پرش به بخش‌ها بر اساس ارتفاع «جمع‌شدهٔ» هدر هیگر محاسبه می‌شود؛
+         هدر هنگام اسکرول کوتاه می‌شود و محاسبه با ارتفاع بلند، تیتر بخش را پایین‌تر از نوار تب‌ها می‌نشاند. */
+      var landing = px;
+      var siteHeaderEl = data.stickyOffset > 0 ? null : document.querySelector('.higer-header');
+      if (siteHeaderEl) {
+        var hRect = siteHeaderEl.getBoundingClientRect();
+        var compactH = parseFloat(window.getComputedStyle(siteHeaderEl).getPropertyValue('--hh-bar-compact'));
+        if (compactH > 0) landing = Math.round(Math.max(0, hRect.top) + compactH);
+        else if (compactSeen > 0) landing = compactSeen;
+      }
+      if (landing !== lastLanding || tabsH !== lastTabsH) {
+        lastLanding = landing;
+        lastTabsH = tabsH;
+        root.style.setProperty('--hp-land-top', landing + 'px');
+        root.style.setProperty('--hp-scroll-offset', (landing + (tabsH || 58) + 12) + 'px');
       }
     }
     function scheduleStickySync() {
@@ -1529,13 +1598,43 @@ if ( ! function_exists( 'higer_product_assets' ) ) {
       stickyTicking = true;
       (window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); })(syncStickyOffset);
     }
+    var compactSeen = 0;
+    var lastLanding = -1;
+    var lastTabsH = -1;
     syncStickyOffset();
     window.addEventListener('scroll', scheduleStickySync, { passive: true });
     window.addEventListener('resize', scheduleStickySync);
     window.addEventListener('load', syncStickyOffset);
     window.setTimeout(syncStickyOffset, 500);
+    /* نسخه ۱.۱: همگام‌سازی فریم‌به‌فریم با انیمیشن جمع‌شدن هدر تا منوی بخش‌ها زیر هدر نرود یا از آن فاصله نگیرد */
+    var siteHeaderNode = document.querySelector('.higer-header');
+    if (siteHeaderNode && 'ResizeObserver' in window) {
+      new ResizeObserver(function () { syncStickyOffset(); }).observe(siteHeaderNode);
+    }
+    document.addEventListener('transitionend', function (event) {
+      var t = event.target;
+      if (!t || !t.closest) return;
+      var hdr = t.closest('.higer-header');
+      if (hdr && hdr.classList.contains('is-scrolled')) {
+        var hb = Math.round(hdr.getBoundingClientRect().bottom);
+        if (hb > 0) compactSeen = hb;
+      }
+      if (hdr || t.closest('.elementor-location-header, [data-elementor-type="header"]')) scheduleStickySync();
+    }, true);
 
     /* منوی بخش‌ها: بخش در حال مشاهده را مشخص می‌کند */
+    /* نسخه ۱.۱: تب فعال در نوار افقی موبایل همیشه در دید می‌ماند */
+    function centerActiveTab(tab) {
+      var bar = tab.closest ? (tab.closest('.hp-tabs-inner') || tab.parentNode) : tab.parentNode;
+      if (!bar || bar.scrollWidth <= bar.clientWidth + 2) return;
+      var br = bar.getBoundingClientRect();
+      var tr = tab.getBoundingClientRect();
+      var delta = (tr.left + tr.width / 2) - (br.left + br.width / 2);
+      if (Math.abs(delta) < 8) return;
+      var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (bar.scrollBy) bar.scrollBy({ left: delta, behavior: calm ? 'auto' : 'smooth' });
+      else bar.scrollLeft += delta;
+    }
     var tabs = all('[data-hp-tabs] a');
     if ('IntersectionObserver' in window && tabs.length) {
       var sectionObserver = new IntersectionObserver(function (entries) {
@@ -1544,19 +1643,79 @@ if ( ! function_exists( 'higer_product_assets' ) ) {
           tabs.forEach(function (tab) {
             var on = tab.getAttribute('href') === '#' + entry.target.id;
             tab.classList.toggle('is-active', on);
-            if (on) tab.setAttribute('aria-current', 'true'); else tab.removeAttribute('aria-current');
+            if (on) { tab.setAttribute('aria-current', 'true'); centerActiveTab(tab); } else tab.removeAttribute('aria-current');
           });
         });
       }, { rootMargin: '-35% 0px -55% 0px' });
       all('[data-hp-section]').forEach(function (section) { sectionObserver.observe(section); });
     }
 
-    /* نوار خرید موبایل وقتی فرم خرید دیده نمی‌شود */
+    /* نوار خرید موبایل وقتی فرم خرید دیده نمی‌شود (+ محاسبهٔ فاصلهٔ ایمن برای دکمهٔ جمع‌کردن چسبنده) */
     var sticky = one('[data-hp-sticky]');
+    var lastBuyBarH = -1;
+    function syncBuyBarHeight() {
+      var h = 0;
+      if (sticky && sticky.classList.contains('is-visible') && window.getComputedStyle(sticky).display !== 'none') {
+        var r = sticky.getBoundingClientRect();
+        if (r.height > 0) h = Math.ceil(r.height) + 12;
+      }
+      if (h !== lastBuyBarH) {
+        lastBuyBarH = h;
+        root.style.setProperty('--hp-buybar-h', h + 'px');
+      }
+    }
     if (sticky && form && 'IntersectionObserver' in window) {
       new IntersectionObserver(function (entries) {
         sticky.classList.toggle('is-visible', !entries[0].isIntersecting);
+        syncBuyBarHeight();
       }).observe(form);
+    }
+    syncBuyBarHeight();
+    window.addEventListener('resize', syncBuyBarHeight);
+    window.addEventListener('load', syncBuyBarHeight);
+
+    /* نسخه ۱.۲: معرفی محصول جمع‌شونده با دکمهٔ چسبنده پایین صفحه در حالت باز */
+    var proseCard = one('[data-hp-prose-card]');
+    var proseWrap = proseCard ? proseCard.querySelector('[data-hp-prose-wrap]') : null;
+    var proseBody = proseCard ? proseCard.querySelector('.hp-prose') : null;
+    var proseBar = proseCard ? proseCard.querySelector('[data-hp-prose-bar]') : null;
+    var proseBtn = proseCard ? proseCard.querySelector('[data-hp-prose-toggle]') : null;
+    var proseBtnLabel = proseCard ? proseCard.querySelector('[data-hp-prose-label]') : null;
+    var proseLimit = data.proseCollapseHeight > 0 ? data.proseCollapseHeight : 0;
+    function syncProseCollapse() {
+      if (!proseCard || !proseWrap || !proseBody || !proseBar || !proseBtn || !proseLimit) return;
+      var fullH = proseBody.scrollHeight;
+      var needsToggle = fullH > proseLimit + 40;
+      proseCard.classList.toggle('is-collapsible', needsToggle);
+      proseBar.hidden = !needsToggle;
+      if (!needsToggle && proseCard.classList.contains('is-expanded')) {
+        proseCard.classList.remove('is-expanded');
+        proseBtn.setAttribute('aria-expanded', 'false');
+        if (proseBtnLabel) proseBtnLabel.textContent = 'مشاهده کامل معرفی محصول';
+      }
+    }
+    if (proseCard && proseBtn && proseLimit) {
+      proseBtn.addEventListener('click', function () {
+        var next = !proseCard.classList.contains('is-expanded');
+        proseCard.classList.toggle('is-expanded', next);
+        proseBtn.setAttribute('aria-expanded', String(next));
+        if (proseBtnLabel) proseBtnLabel.textContent = next ? 'جمع کردن معرفی محصول' : 'مشاهده کامل معرفی محصول';
+        syncBuyBarHeight();
+        if (!next) {
+          var aboutSec = proseCard.closest('[data-hp-section]') || proseCard;
+          var topThreshold = (lastLanding > 0 ? lastLanding : 52) + (lastTabsH > 0 ? lastTabsH : 58) + 8;
+          if (aboutSec.getBoundingClientRect().top < topThreshold) {
+            var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            aboutSec.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+          }
+        }
+      });
+      syncProseCollapse();
+      window.addEventListener('resize', syncProseCollapse);
+      window.addEventListener('load', syncProseCollapse);
+      if (proseBody && 'ResizeObserver' in window) {
+        new ResizeObserver(syncProseCollapse).observe(proseBody);
+      }
     }
 
     /* تمام‌عرض کردن، حتی داخل ستون محدود المنتور */
@@ -1719,6 +1878,7 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 		$cat_term  = $d['category'] ? $d['category']['term'] : null;
 		$cat_url   = higer_product_term_url( $cat_term );
 		$core_url  = $core ? higer_product_term_url( $core['term'] ) : '';
+		$has_materials = ! empty( $core ) || ! empty( $d['details'] );
 		$size_key  = sanitize_title( $cfg['attributes']['size'] );
 		$size_opt  = isset( $d['options'][ $size_key ] ) ? $d['options'][ $size_key ] : null;
 		$visible   = array();
@@ -1744,11 +1904,22 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 		$show_reviews = ! empty( $cfg['show_reviews'] ) && function_exists( 'comments_template' ) && ( comments_open( $product_id ) || $d['reviews'] > 0 ) && (int) get_queried_object_id() === (int) $product_id;
 		$description  = '' !== $d['description'] ? wp_kses_post( wpautop( do_shortcode( $d['description'] ) ) ) : '';
 		$faqs         = (array) $cfg['faqs'];
+		/* نسخه ۱.۱: سؤالات مخصوص تشک (scope = mattress) در محصولات جانبی مثل تاپر و محافظ نمایش داده نمی‌شوند */
+		if ( 'accessory' === $core_key ) {
+			$faqs = array_values(
+				array_filter(
+					$faqs,
+					static function ( $faq ) {
+						return empty( $faq['scope'] ) || 'mattress' !== $faq['scope'];
+					}
+				)
+			);
+		}
 		if ( $size_texts ) {
 			array_unshift( $faqs, array( 'q' => 'این مدل در چه سایزهایی عرضه می‌شود؟', 'a' => 'در ' . $fa( count( $size_texts ) ) . ' سایز: ' . implode( '، ', $size_texts ) . '.' ) );
 		}
 		$tabs = array( 'specs' => 'مشخصات' );
-		if ( $d['details'] ) {
+		if ( $has_materials ) {
 			$tabs['build'] = 'ساختار و مواد';
 		}
 		if ( $size_opt ) {
@@ -1794,7 +1965,7 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 		$cmp_cells = array();
 		$cmp_range = array();
 		$cmp_sizes = array();
-		$cmp_cols  = array( 'core' => 'نوع هسته', 'firm' => 'سفتی', 'warranty' => 'گارانتی', 'layer' => 'چیدمان لایه‌ها', 'spring' => 'نوع فنر', 'special' => 'لایه ویژه', 'fabric' => 'جنس پارچه', 'sizes' => 'سایزها' );
+		$cmp_cols  = array( 'core' => 'accessory' === $core_key ? 'دسته‌بندی' : 'نوع هسته', 'firm' => 'سفتی', 'warranty' => 'گارانتی', 'layer' => 'چیدمان لایه‌ها', 'spring' => 'نوع فنر', 'special' => 'لایه ویژه', 'fabric' => 'جنس پارچه', 'sizes' => 'سایزها' );
 		foreach ( $cmp['rows'] as $rid => $row ) {
 			$sizes             = array_values( $row['sizes'] );
 			$cmp_cells[ $rid ] = array(
@@ -1839,8 +2010,9 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 			'purchasable'  => $can_buy,
 			'inStock'      => $d['in_stock'],
 			'maxQty'       => $d['max_qty'] > 0 ? $d['max_qty'] : 0,
-			'stickyOffset' => isset( $cfg['sticky_offset'] ) ? max( 0, (int) $cfg['sticky_offset'] ) : 0,
-			'rangeText'    => '' !== $d['range_text'] ? $d['range_text'] : 'برای استعلام قیمت تماس بگیرید',
+			'stickyOffset'        => isset( $cfg['sticky_offset'] ) ? max( 0, (int) $cfg['sticky_offset'] ) : 0,
+			'proseCollapseHeight' => isset( $cfg['prose_collapse_height'] ) ? max( 0, (int) $cfg['prose_collapse_height'] ) : 200,
+			'rangeText'           => '' !== $d['range_text'] ? $d['range_text'] : 'برای استعلام قیمت تماس بگیرید',
 			'rangeLabel'   => ( $d['variable'] && $d['max'] > $d['min'] ) ? 'محدوده قیمت' : 'قیمت',
 			'sizeKey'      => $size_opt ? $size_key : '',
 			'prompts'      => $prompts,
@@ -1885,7 +2057,7 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 			<?php if ( $d['category'] ) : foreach ( $d['category']['path'] as $crumb ) : $crumb_url = higer_product_term_url( $crumb ); ?>
 			<li><?php if ( $crumb_url ) : ?><a href="<?php echo esc_url( $crumb_url ); ?>"><?php echo esc_html( $crumb->name ); ?></a><?php else : echo esc_html( $crumb->name ); endif; ?></li>
 			<?php endforeach; endif; ?>
-			<li aria-current="page"><?php echo esc_html( $d['name'] ); ?></li>
+			<li aria-current="page"><bdi><?php echo esc_html( $d['name'] ); ?></bdi></li>
 		</ol>
 	</nav>
 
@@ -1940,7 +2112,7 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 						<?php if ( $cat_term ) : ?><a class="hp-kicker" href="<?php echo esc_url( $cat_url ? $cat_url : '#' ); ?>"><?php echo higer_product_icon( 'layers', 13 ); // phpcs:ignore ?> <?php echo esc_html( $cat_term->name ); ?></a><?php endif; ?>
 						<span class="hp-stock<?php echo $d['in_stock'] ? '' : ' is-out'; ?>" data-hp-stock><?php echo $d['in_stock'] ? 'موجود' : 'ناموجود'; ?></span>
 					</div>
-					<h1 class="hp-title"><?php echo esc_html( $d['name'] ); ?></h1>
+					<h1 class="hp-title"><bdi><?php echo esc_html( $d['name'] ); ?></bdi></h1>
 					<?php if ( '' !== $d['short'] ) : ?><p class="hp-subtitle"><?php echo esc_html( $d['short'] ); ?></p><?php endif; ?>
 					<?php if ( $d['reviews'] > 0 || '' !== $d['sku'] ) : ?>
 					<div class="hp-meta">
@@ -2035,14 +2207,14 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 		<div class="hp-wrap">
 			<div class="hp-head">
 				<span class="hp-kicker"><?php echo higer_product_icon( 'ruler', 13 ); // phpcs:ignore ?> مشخصات فنی</span>
-				<h2 class="hp-h2">مشخصات <span class="hp-gold-text"><?php echo esc_html( $d['name'] ); ?></span></h2>
+				<h2 class="hp-h2">مشخصات <span class="hp-gold-text"><bdi><?php echo esc_html( $d['name'] ); ?></bdi></span></h2>
 				<p class="hp-lead">اطلاعات این بخش از مشخصات ثبت‌شده محصول در فروشگاه خوانده می‌شود.</p>
 			</div>
 			<div class="hp-spec-grid">
 				<div class="hp-table-card">
 					<table class="hp-table hp-spec-table">
 						<tbody>
-							<tr><th scope="row">نام مدل</th><td><?php echo esc_html( $d['name'] ); ?></td></tr>
+							<tr><th scope="row">نام مدل</th><td><bdi><?php echo esc_html( $d['name'] ); ?></bdi></td></tr>
 							<?php if ( $d['category'] ) : ?><tr><th scope="row">دسته‌بندی</th><td><?php echo esc_html( implode( ' › ', wp_list_pluck( $d['category']['path'], 'name' ) ) ); ?></td></tr><?php endif; ?>
 							<?php if ( $core && 'accessory' !== $core_key ) : ?><tr><th scope="row">نوع هسته</th><td><?php echo esc_html( $core['title'] ); ?></td></tr><?php endif; ?>
 							<?php if ( $d['firmness'] ) : ?><tr><th scope="row">سفتی</th><td><?php echo esc_html( $d['firmness']['name'] ); ?><?php if ( $d['firmness']['level'] && $d['firmness']['max'] ) : ?> <span class="hp-muted">(<?php echo esc_html( $fa( $d['firmness']['level'] ) . ' از ' . $fa( $d['firmness']['max'] ) ); ?>)</span><?php endif; ?></td></tr><?php endif; ?>
@@ -2088,13 +2260,22 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 					<?php endif; ?>
 				</div>
 			</div>
-			<?php if ( $d['details'] ) : ?>
+			<?php if ( $has_materials ) : ?>
 			<div class="hp-build" id="<?php echo esc_attr( $uid ); ?>-build" data-hp-section>
 				<div class="hp-head">
 					<span class="hp-kicker"><?php echo higer_product_icon( 'layers', 13 ); // phpcs:ignore ?> ساختار و مواد</span>
 					<h3 class="hp-h3">از <span class="hp-gold-text">چه ساخته شده؟</span></h3>
 				</div>
 				<div class="hp-detail-grid">
+					<?php if ( $core ) : ?>
+					<article class="hp-navy-card hp-detail-card hp-core-card" data-hp-detail="core">
+						<div class="hp-detail-art"><?php echo higer_product_core_svg( $core_key ); // phpcs:ignore ?></div>
+						<small><?php echo higer_product_icon( 'layers', 13 ); // phpcs:ignore ?> <?php echo 'accessory' === $core_key ? 'دسته محصول' : 'نوع هسته'; ?></small>
+						<h4><?php echo esc_html( $core['title'] ); ?></h4>
+						<p><?php echo esc_html( $core['text'] ); ?></p>
+						<?php if ( $core_url ) : ?><a class="hp-btn-outline" href="<?php echo esc_url( $core_url ); ?>">همه مدل‌های <?php echo esc_html( $core['term']->name ); ?></a><?php endif; ?>
+					</article>
+					<?php endif; ?>
 					<?php foreach ( $d['details'] as $gkey => $group ) : foreach ( $group['items'] as $detail ) : ?>
 					<article class="hp-navy-card hp-detail-card" data-hp-detail="<?php echo esc_attr( $gkey ); ?>">
 						<div class="hp-detail-art"><?php echo higer_product_detail_svg( $gkey, $detail['slug'] ); // phpcs:ignore ?></div>
@@ -2143,22 +2324,28 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 	</section>
 	<?php endif; ?>
 
-	<!-- ===== معرفی و نوع هسته ===== -->
+	<!-- ===== معرفی محصول ===== -->
+	<?php
+	$prose_collapse_h  = isset( $cfg['prose_collapse_height'] ) ? max( 0, (int) $cfg['prose_collapse_height'] ) : 200;
+	$prose_plain       = trim( wp_strip_all_tags( $description ) );
+	$prose_len         = function_exists( 'mb_strlen' ) ? mb_strlen( $prose_plain, 'UTF-8' ) : strlen( $prose_plain );
+	$prose_likely_long = $prose_collapse_h > 0 && '' !== $description && ( $prose_len > 260 || substr_count( $description, '</p>' ) >= 3 || substr_count( $description, '<li' ) >= 3 || false !== stripos( $description, '<img' ) );
+	$prose_id          = $uid . '-prose';
+	?>
 	<section class="hp-sec" id="<?php echo esc_attr( $uid ); ?>-about" data-hp-section>
 		<div class="hp-wrap">
-			<div class="hp-about-grid<?php echo $core ? '' : ' is-single'; ?>">
-				<div class="hp-card hp-about-card">
-					<span class="hp-kicker">معرفی محصول</span>
-					<h2 class="hp-h2"><?php echo esc_html( '' !== $d['short'] ? $d['short'] : $d['name'] ); ?></h2>
+			<div class="hp-card hp-about-card<?php echo $prose_likely_long ? ' is-collapsible' : ''; ?>" data-hp-prose-card<?php echo $prose_collapse_h > 0 ? ' style="--hp-prose-max:' . (int) $prose_collapse_h . 'px"' : ''; ?>>
+				<span class="hp-kicker">معرفی محصول</span>
+				<h2 class="hp-h2"><bdi><?php echo esc_html( '' !== $d['short'] ? $d['short'] : $d['name'] ); ?></bdi></h2>
+				<div class="hp-prose-wrap" id="<?php echo esc_attr( $prose_id ); ?>" data-hp-prose-wrap>
 					<div class="hp-prose"><?php echo '' !== $description ? $description : '<p>توضیحات تکمیلی این محصول هنوز در فروشگاه ثبت نشده است. برای اطلاعات بیشتر با فروشگاه تماس بگیرید.</p>'; // phpcs:ignore ?></div>
 				</div>
-				<?php if ( $core ) : ?>
-				<div class="hp-navy-card hp-core-card">
-					<?php echo higer_product_core_svg( $core_key ); // phpcs:ignore ?>
-					<small><?php echo 'accessory' === $core_key ? 'دسته محصول' : 'نوع هسته'; ?></small>
-					<h3><?php echo esc_html( $core['title'] ); ?></h3>
-					<p><?php echo esc_html( $core['text'] ); ?></p>
-					<?php if ( $core_url ) : ?><a class="hp-btn-outline" href="<?php echo esc_url( $core_url ); ?>">همه مدل‌های <?php echo esc_html( $core['term']->name ); ?></a><?php endif; ?>
+				<?php if ( $prose_collapse_h > 0 ) : ?>
+				<div class="hp-prose-bar" data-hp-prose-bar<?php echo $prose_likely_long ? '' : ' hidden'; ?>>
+					<button type="button" class="hp-prose-toggle" data-hp-prose-toggle aria-expanded="false" aria-controls="<?php echo esc_attr( $prose_id ); ?>">
+						<span data-hp-prose-label>مشاهده کامل معرفی محصول</span>
+						<?php echo higer_product_icon( 'chevron-down', 16 ); // phpcs:ignore ?>
+					</button>
 				</div>
 				<?php endif; ?>
 			</div>
@@ -2196,7 +2383,7 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 					<tbody>
 						<?php foreach ( $cmp['rows'] as $rid => $row ) : $is_current = ( (int) $rid === (int) $d['id'] ); ?>
 						<tr data-hp-cmp-row="<?php echo (int) $rid; ?>"<?php echo $is_current ? ' class="is-current"' : ''; ?><?php echo in_array( (int) $rid, $cmp['defaults'], true ) ? '' : ' hidden'; ?>>
-							<th scope="row"><?php if ( $is_current ) : ?><b><?php echo esc_html( $row['name'] ); ?></b> <span class="hp-here">همین مدل</span><?php else : ?><a href="<?php echo esc_url( $row['url'] ); ?>"><?php echo esc_html( $row['name'] ); ?></a><?php endif; ?><?php if ( empty( $row['in_stock'] ) ) : ?> <span class="hp-out">ناموجود</span><?php endif; ?></th>
+							<th scope="row"><?php if ( $is_current ) : ?><b><bdi><?php echo esc_html( $row['name'] ); ?></bdi></b> <span class="hp-here">همین مدل</span><?php else : ?><a href="<?php echo esc_url( $row['url'] ); ?>"><bdi><?php echo esc_html( $row['name'] ); ?></bdi></a><?php endif; ?><?php if ( empty( $row['in_stock'] ) ) : ?> <span class="hp-out">ناموجود</span><?php endif; ?></th>
 							<?php foreach ( $cmp_cols as $col => $label ) : $value = isset( $cmp_cells[ $rid ][ $col ] ) ? $cmp_cells[ $rid ][ $col ] : ''; ?>
 							<td><?php echo esc_html( '' !== $value ? $value : '—' ); ?><?php if ( 'firm' === $col && $row['firm_level'] ) : ?><span class="hp-mini-meter" aria-hidden="true"><?php for ( $i = 1; $i <= $scale_max; $i++ ) : ?><i<?php echo $i <= $row['firm_level'] ? ' class="is-on"' : ''; ?>></i><?php endfor; ?></span><?php endif; ?></td>
 							<?php endforeach; ?>
@@ -2213,7 +2400,7 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 				<summary>افزودن مدل از دسته‌های دیگر</summary>
 				<div class="hp-cmp-chips">
 					<?php foreach ( $cmp_others as $rid ) : $row = $cmp['rows'][ $rid ]; ?>
-					<button type="button" class="hp-cmp-chip" data-hp-cmp-toggle="<?php echo (int) $rid; ?>" aria-pressed="false"><b><?php echo esc_html( $row['name'] ); ?></b><small><?php echo esc_html( $cmp_cells[ $rid ]['core'] ); ?></small></button>
+					<button type="button" class="hp-cmp-chip" data-hp-cmp-toggle="<?php echo (int) $rid; ?>" aria-pressed="false"><b><bdi><?php echo esc_html( $row['name'] ); ?></bdi></b><small><?php echo esc_html( $cmp_cells[ $rid ]['core'] ); ?></small></button>
 					<?php endforeach; ?>
 				</div>
 			</details>
@@ -2263,7 +2450,7 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 					<a class="hp-rel-link" href="<?php echo esc_url( $r['url'] ); ?>">
 						<span class="hp-rel-media"><?php if ( '' !== $r['image'] ) : ?><img src="<?php echo esc_url( $r['image'] ); ?>" alt="<?php echo esc_attr( $r['name'] ); ?>" loading="lazy"><?php else : echo higer_product_core_svg( $r['core'] ? $r['core']['key'] : 'generic' ); endif; // phpcs:ignore ?></span>
 						<span class="hp-rel-body">
-							<b><?php echo esc_html( $r['name'] ); ?></b>
+							<b><bdi><?php echo esc_html( $r['name'] ); ?></bdi></b>
 							<span class="hp-rel-keys">
 								<?php if ( $r['core'] || '' !== $r['category'] ) : ?><span><?php echo higer_product_icon( 'bed', 12 ); // phpcs:ignore ?> <?php echo esc_html( $r['core'] ? $r['core']['title'] : $r['category'] ); ?></span><?php endif; ?>
 								<?php if ( '' !== $r['firm'] ) : ?><span><?php echo higer_product_icon( 'gauge', 12 ); // phpcs:ignore ?> <?php echo esc_html( $r['firm'] ); ?><?php if ( $r['firm_level'] ) : ?><span class="hp-mini-meter" aria-hidden="true"><?php for ( $i = 1; $i <= $scale_max; $i++ ) : ?><i<?php echo $i <= $r['firm_level'] ? ' class="is-on"' : ''; ?>></i><?php endfor; ?></span><?php endif; ?></span><?php endif; ?>
@@ -2286,7 +2473,7 @@ if ( ! function_exists( 'higer_product_render' ) ) {
 		<div class="hp-wrap hp-cta-inner">
 			<div>
 				<span class="hp-kicker is-dark">مشاوره خرید</span>
-				<h2>سؤالی درباره <span class="hp-gold-text"><?php echo esc_html( $d['name'] ); ?></span> دارید؟</h2>
+				<h2>سؤالی درباره <span class="hp-gold-text"><bdi><?php echo esc_html( $d['name'] ); ?></bdi></span> دارید؟</h2>
 				<p><?php echo higer_product_icon( 'map', 14 ); // phpcs:ignore ?> <?php echo esc_html( $store['address'] ); ?></p>
 				<p><?php echo higer_product_icon( 'clock', 14 ); // phpcs:ignore ?> <?php echo esc_html( $store['hours'] ); ?></p>
 			</div>
