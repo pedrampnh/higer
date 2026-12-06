@@ -1,8 +1,20 @@
-<?php
-<?php
 /**
- * Higer Shop — صفحه فروشگاه و آرشیو محصولات هیگر | نسخه بدون بیلد (v1.0)
+ * Higer Shop — صفحه فروشگاه و آرشیو محصولات هیگر | نسخه بدون بیلد (v1.1)
  * =====================================================================
+ * ─── تغییرات نسخه ۱.۱ ───
+ *  ۱. حذف تگ آغاز PHP تکراری ابتدای فایل؛ دو تگ پشت‌سرهم در WPCode خطای Parse می‌داد و اسنیپت غیرفعال می‌شد.
+ *  ۲. همگام‌سازی فریم‌به‌فریم نوار ابزار موبایل، ستون فیلترها و نوار فیلترهای فعال با انیمیشن جمع‌شدن هدر
+ *     (ResizeObserver + transitionend + requestAnimationFrame)؛ دیگر بین هدر v2.7 (۹۲→۵۲ و ۷۴→۴۸ پیکسل)
+ *     و نوارهای چسبنده فاصلهٔ خالی یا هم‌پوشانی دیده نمی‌شود.
+ *  ۳. خنثی‌سازی پس‌زمینهٔ صورتی #c36 قالب Hello Elementor روی دکمه‌های بدون پس‌زمینهٔ اختصاصی
+ *     («پاک کردن همه فیلترها»، «پاک کردن مقایسه» و «×» حذف از جدول مقایسه) در hover و focus؛
+ *     در موبایل پس از لمس، حالت focus باقی می‌ماند و دکمه صورتی باقی می‌ماند.
+ *  ۴. نمایش درست نام‌های لاتین دارای علامت (مثل Queen+ که به‌شکل +Queen دیده می‌شد) با ایزوله‌سازی bdi
+ *     در عنوان کارت، پنجرهٔ مشاهدهٔ سریع، جدول مقایسه و نوار مقایسه.
+ *  ۵. اصلاح متن نوار مشاوره: رقم فارسی در نشانی (۲۷) و ساعات هماهنگ با صفحهٔ تماس با ما
+ *     (شوروم شنبه تا پنج‌شنبه ۹ تا ۲۱ و مشاوره تلفنی ۲۴ ساعته) به‌جای «همه روزه بجز روزهای تعطیل،ساعت ۹ تا ۲۱».
+ *  ۶. کاهش بار اسکرول: اندازه‌گیری ارتفاع هدر با requestAnimationFrame محدود شد.
+ *
  * اسنیپت PHP برای WPCode که صفحه فروشگاه (/shop/)، آرشیو دسته‌بندی‌ها
  * (/product-category/...)، آرشیو ویژگی‌ها و صفحه جستجوی محصولات ووکامرس
  * را با طراحی هماهنگ با صفحه اصلی و صفحه تک‌محصول هیگر نمایش می‌دهد.
@@ -54,8 +66,8 @@ function higer_shop_config() {
 		'store' => array(
 			'phone'   => '۰۹۱۱۱۱۸۶۴۸۵',
 			'tel'     => 'tel:+989111186485',
-			'address' => 'بابل، خیابان ولیعصر، خیابان نواب صفوی، نبش اشرفی 27، فروشگاه و دفتر مرکزی هیگر',
-			'hours'   => 'همه روزه بجز روزهای تعطیل،ساعت ۹ تا ۲۱',
+			'address' => 'بابل، خیابان ولیعصر، خیابان نواب صفوی، نبش اشرفی ۲۷، فروشگاه و دفتر مرکزی هیگر',
+			'hours'   => 'شوروم: شنبه تا پنج‌شنبه، ساعت ۹ تا ۲۱ • مشاوره تلفنی ۲۴ ساعته',
 		),
 
 		/* --- رفتار اسنیپت --- */
@@ -1206,6 +1218,8 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop :is(ul,ol){list-style:none}
 .higer-shop a{color:inherit;text-decoration:none;background:none}
 .higer-shop button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;cursor:pointer;text-transform:none;letter-spacing:normal;box-shadow:none;line-height:inherit;min-height:0;width:auto;white-space:normal;text-align:inherit}
+/* نسخه ۱.۱: خنثی‌سازی پس‌زمینهٔ صورتی #c36 قالب Hello Elementor روی [type=button]:hover/:focus (ویژگی ۰،۲،۰)؛ عمداً هم‌وزن و پیش از استایل اجزا تا رنگ اختصاصی هر دکمه حفظ شود. */
+.higer-shop :where(button,[type="button"],[type="submit"],[type="reset"]):is(:hover,:focus,:active){background-color:transparent;color:inherit;text-decoration:none}
 .higer-shop img{display:block;max-width:100%;height:auto;border:0}
 .higer-shop svg{flex:none}
 .higer-shop .hs-i{display:inline-block;vertical-align:middle}
@@ -1664,6 +1678,12 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 .higer-shop .hs-qv-foot .hs-qv-more:hover{color:var(--hs-navy-900)}
 
 @media(prefers-reduced-motion:reduce){.higer-shop *,.higer-shop *::before,.higer-shop *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ================== اصلاحات نسخه ۱.۱ ================== */
+/* نوار ابزار موبایل و نوار فیلترهای فعال بدون تأخیر انیمیشنی و فریم‌به‌فریم هم‌پای جمع‌شدن هدر */
+.higer-shop .hs-mobile-bar,.higer-shop .hs-active-bar{transition:none}
+/* نام لاتین مدل‌ها (مثل Queen+) در متن راست‌به‌چپ جابه‌جا نمی‌شود */
+.higer-shop bdi{unicode-bidi:isolate}
 </style>
 <script id="higer-shop-js">
 /* ============ هیگر — اسکریپت صفحه فروشگاه و فیلترهای پیشرفته (خوانا و بدون بیلد) ============ */
@@ -2271,7 +2291,7 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
       if (pills) {
         pills.innerHTML = basket.map(function (id) {
           var p = cmpById[id];
-          return p ? '<button type="button" class="hs-dock-pill" data-hs-cmp-rm="' + id + '" title="حذف از مقایسه">' + esc(p.name) + ' ×</button>' : '';
+          return p ? '<button type="button" class="hs-dock-pill" data-hs-cmp-rm="' + id + '" title="حذف از مقایسه"><bdi>' + esc(p.name) + '</bdi> ×</button>' : '';
         }).join('');
       }
       var cmpModal = one('[data-hs-cmp-modal]');
@@ -2301,7 +2321,7 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
       var szTitle = activeSz ? 'قیمت سایز ' + labelForFacet('sizes', activeSz) : 'محدوده قیمت';
 
       var headCols = items.map(function (p) {
-        return '<th scope="col"><div class="hs-cmp-col-head"><a href="' + esc(p.url) + '">' + esc(p.name) + '</a><button type="button" class="hs-cmp-rm" data-hs-cmp-rm="' + p.id + '" aria-label="حذف">×</button></div></th>';
+        return '<th scope="col"><div class="hs-cmp-col-head"><a href="' + esc(p.url) + '"><bdi>' + esc(p.name) + '</bdi></a><button type="button" class="hs-cmp-rm" data-hs-cmp-rm="' + p.id + '" aria-label="حذف">×</button></div></th>';
       }).join('');
 
       var rows = [
@@ -2466,7 +2486,7 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
 
       quickBody.innerHTML =
         '<div class="hs-qv-top">' +
-          '<h3>' + esc(p.name) + (subLine ? '<span class="hs-qv-en">' + esc(subLine) + '</span>' : '') + '</h3>' +
+          '<h3><bdi>' + esc(p.name) + '</bdi>' + (subLine ? '<span class="hs-qv-en">' + esc(subLine) + '</span>' : '') + '</h3>' +
           '<button type="button" class="hs-modal-close" data-hs-modal-close aria-label="بستن">×</button>' +
         '</div>' +
         '<div class="hs-qv-sizes" role="group" aria-label="انتخاب سایز">' + sizeBtns + '</div>' +
@@ -2777,10 +2797,29 @@ if ( ! function_exists( 'higer_shop_assets' ) ) {
         root.style.setProperty('--hs-mbar-h', mh + 'px');
       }
     }
+    /* نسخه ۱.۱: همگام‌سازی فریم‌به‌فریم با انیمیشن جمع‌شدن هدر (Header v2.7: ۹۲→۵۲ و ۷۴→۴۸ پیکسل)
+       تا بین هدر و نوار ابزار/فیلترهای چسبنده فاصلهٔ خالی یا هم‌پوشانی ایجاد نشود. */
+    var stickyQueued = false;
+    function queueStickySync() {
+      if (stickyQueued) return;
+      stickyQueued = true;
+      (window.requestAnimationFrame || function (fn) { return window.setTimeout(fn, 16); })(function () {
+        stickyQueued = false;
+        syncStickyOffset();
+      });
+    }
     syncStickyOffset();
-    window.addEventListener('scroll', syncStickyOffset, { passive: true });
-    window.addEventListener('resize', syncStickyOffset);
+    window.addEventListener('scroll', queueStickySync, { passive: true });
+    window.addEventListener('resize', queueStickySync);
     window.addEventListener('load', syncStickyOffset);
+    var siteHeaderNode = document.querySelector('.higer-header');
+    if (siteHeaderNode && 'ResizeObserver' in window) {
+      new ResizeObserver(function () { syncStickyOffset(); }).observe(siteHeaderNode);
+    }
+    document.addEventListener('transitionend', function (event) {
+      var t = event.target;
+      if (t && t.closest && t.closest('.higer-header, .elementor-location-header, [data-elementor-type="header"]')) queueStickySync();
+    }, true);
 
     /* حالت تمام‌عرض حتی داخل ستون محدود المنتور */
     if (root.getAttribute('data-hs-fw') === 'yes') {
@@ -3660,7 +3699,7 @@ if ( ! function_exists( 'higer_shop_render' ) ) {
 
 						<div class="hs-card-body">
 							<div class="hs-card-head">
-								<h2 class="hs-card-title"><a href="<?php echo esc_url( $p['url'] ); ?>" data-hs-link="<?php echo (int) $p['id']; ?>"><?php echo esc_html( $p['name'] ); ?></a></h2>
+								<h2 class="hs-card-title"><a href="<?php echo esc_url( $p['url'] ); ?>" data-hs-link="<?php echo (int) $p['id']; ?>"><bdi><?php echo esc_html( $p['name'] ); ?></bdi></a></h2>
 								<?php if ( '' !== $p['short'] ) : ?><p class="hs-card-sub"><?php echo esc_html( $p['short'] ); ?></p><?php endif; ?>
 							</div>
 
